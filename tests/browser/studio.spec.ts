@@ -38,6 +38,8 @@ test.beforeEach(async ({ page }) => {
     contentType: 'application/json',
     body: JSON.stringify({ name: 'emoji', folder: '', icon: 'smile', prefix: '', type: 'png', items: [] }),
   }))
+  await page.route('https://www.clarity.ms/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
+  await page.route('https://scripts.clarity.ms/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
 })
 
 test('column links to article, discloses AI, and loads video only on keyboard activation', async ({ page, isMobile }) => {

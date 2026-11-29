@@ -5,6 +5,7 @@ updated: 2026-11-24
 outline: [2, 3]
 cover: /images/valaxy-guide/cover-editorial.webp
 coverComponent: ValaxyGuideCover
+lazyComment: true
 description: "六年前我写过一篇用 Hexo 从零建站的教程，这篇是换成 Valaxy 的新版。从准备环境、写下第一篇文章，到用 GitHub Pages 把网站发布出去，一步步带你搭出自己的博客。如果你已经在用 Hexo，文末也有一份迁移对照。"
 categories:
   - 云游的小安利
@@ -77,13 +78,17 @@ AI 时代，个人博客是否真的有意义呢？
 
 ### 技术栈
 
-<ValaxyGuideTechStack />
+<LazyValaxyGuideTechStack lazy-min-height="128px" lazy-label="本文技术栈">
+  <template #placeholder>
+    <p><strong>Valaxy</strong>（静态博客框架）· <strong>Vite</strong>（构建与热更新引擎）· <strong>Vue 3</strong>（交互组件体系）· <strong>UnoCSS</strong>（原子化样式引擎）· <strong>TypeScript</strong>（配置文件类型提示）· <strong>GitHub Pages</strong>（免费托管与 CI）· <strong>MCP</strong>（AI 只读巡检接口）</p>
+  </template>
+</LazyValaxyGuideTechStack>
 
 ## 步骤
 
 第一次搭站，按下面这五步走就行：准备环境、创建并预览、改基础配置、写第一篇文章、部署上线。走完这一套，网站就正式上线了；后面的进阶玩法和常见问题，等有需要再回来看。
 
-<ValaxyGuideRoadmap />
+<LazyValaxyGuideRoadmap lazy-min-height="340px" lazy-label="建站路线图" />
 
 ### 准备环境
 
@@ -93,7 +98,16 @@ AI 时代，个人博客是否真的有意义呢？
 
 按下面卡片里的官网链接装好后，可以顺手勾选记录进度；装完也可以复制底部的命令检查一下版本：
 
-<ValaxyGuideEnvChecklist />
+<LazyValaxyGuideEnvChecklist lazy-min-height="460px" lazy-label="环境准备清单">
+  <template #placeholder>
+    <ul>
+      <li><strong>Node.js</strong>（LTS &gt;= 22.12.0）：<a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">官网下载</a>，验证命令 <code>node --version</code></li>
+      <li><strong>pnpm</strong>（&gt;= 10.26.0）：<a href="https://pnpm.io/installation" target="_blank" rel="noopener noreferrer">安装文档</a>，安装与验证 <code>npm install -g pnpm</code>、<code>pnpm --version</code></li>
+      <li><strong>Git</strong>（版本管理）：<a href="https://git-scm.com/" target="_blank" rel="noopener noreferrer">官网下载</a>，验证命令 <code>git --version</code></li>
+      <li><strong>VS Code</strong>（推荐编辑器）：<a href="https://code.visualstudio.com/" target="_blank" rel="noopener noreferrer">官网下载</a>（可选装 <a href="https://marketplace.visualstudio.com/items?itemName=YunYouJun.valaxy" target="_blank" rel="noopener noreferrer">Valaxy 官方扩展</a>）</li>
+    </ul>
+  </template>
+</LazyValaxyGuideEnvChecklist>
 
 ### 一条命令建站
 
@@ -109,7 +123,7 @@ pnpm create valaxy@latest
 
 接下来会出现几个问题，你可以先在下面这个模拟终端里用方向键或点击试选一遍，改改项目目录名，再点端口预览本地首页：
 
-<ValaxyGuideCli />
+<LazyValaxyGuideCli lazy-min-height="460px" lazy-label="脚手架交互模拟" />
 
 1. `Select a type`：选 **Blog**（我们是来搭博客的）。
 2. `Select a theme`：选 **Yun**（默认的博客主题，也是我自己在用的）。`Press` 是偏文档风格的主题，`Custom` 可以输入自定义主题名。
@@ -120,13 +134,13 @@ pnpm create valaxy@latest
 
 启动后打开终端里 `Preview` 后面的地址（默认 `http://localhost:4859/`，按 `Ctrl + C` 可以停止服务），首页能看到竖排大字「我的小站」，往下翻就是示例文章《Hello, Valaxy!》：
 
-![Valaxy 脚手架首页，可见示例文章《Hello, Valaxy!》](/images/valaxy-home.png)
+<figure><img src="/images/valaxy-guide/valaxy-home.webp" alt="Valaxy 脚手架首页，可见示例文章《Hello, Valaxy!》" width="1280" height="800" loading="lazy" decoding="async" /></figure>
 
 #### 热更新体验一下
 
 保持 `pnpm dev` 运行，用 VS Code 打开项目修改 `valaxy.config.ts` 或 `pages/posts/hello-valaxy.md`，**保存后浏览器就会局部刷新**。不光文章文字、标签和分类，主题配色和首页大字也能即时生效（封面上组件写死的文案除外）：
 
-![把示例文章标题改成「你好，Valaxy！」后，页面立即更新](/images/valaxy-hmr.gif)
+<figure><img src="/images/valaxy-guide/valaxy-hmr.webp" alt="把示例文章标题改成「你好，Valaxy！」后，页面立即更新" width="960" height="600" loading="lazy" decoding="async" /></figure>
 
 > 这是我做 Valaxy 的最初动机之一：Hexo 每次改完要重新生成、整页刷新，而基于 Vite 的现代框架早就能做到「保存即所见」了。
 
@@ -134,7 +148,7 @@ pnpm create valaxy@latest
 
 打开项目目录时，文件看起来可能有点多。一开始其实只要关心标着「必改」的那几项，点选下面的文件就能看各自的作用（需要纯文本目录树的话，点右下角可以一键复制）。
 
-<ValaxyGuideFileTree />
+<LazyValaxyGuideFileTree lazy-min-height="500px" lazy-label="项目目录浏览器" />
 
 > 脚手架还生成了 `Dockerfile` 和 `nginx.conf`，如果你想把站点放到自己的服务器上，可以用它们。新手可以忽略。
 
@@ -202,7 +216,7 @@ export default defineValaxyConfig<UserThemeConfig>({
 
 还没搭好本地环境也没关系，先在下面这个小实验室里调一下标题、主题色或首页大字，点一点代码里带下划线的字段，直接感受一下热更新和类型提示：
 
-<ValaxyGuideConfigPlayground />
+<LazyValaxyGuideConfigPlayground lazy-min-height="440px" lazy-label="配置实验室" />
 
 > 这个 `defineValaxyConfig<UserThemeConfig>` 就是类型提示的来源。在 VS Code 里把鼠标悬浮在 `colors`、`primary` 这些字段上，就能看到注释和默认值；输入时还会自动补全。写错字段名，编辑器会直接标红。比起去翻 YAML 文档，是不是友好不少？
 
@@ -242,7 +256,7 @@ description: 这是我的第一篇文章。
 
 保存后，首页的文章列表会立刻更新。
 
-![左边是 Markdown 标题，右边是带 Valaxy 标识和同一标题的博客预览](/images/valaxy-guide/first-page.webp)
+<figure><img src="/images/valaxy-guide/first-page.webp" alt="左边是 Markdown 标题，右边是带 Valaxy 标识和同一标题的博客预览" width="1080" height="720" loading="lazy" decoding="async" /></figure>
 
 > 文章标题下面如果想控制首页展示的摘要，可以在正文里加一行 `<!-- more -->`，它前面的内容会作为摘要。注意 `more` 前后要有空格。
 
@@ -323,7 +337,7 @@ git push -u origin main
 
 可以在下面点「模拟一次 git push」看每一步怎么跑，也可以切到 `my-blog` 看看子路径忘了配 `base` 会怎样：
 
-<ValaxyGuideDeployPipeline />
+<LazyValaxyGuideDeployPipeline lazy-min-height="500px" lazy-label="GitHub Pages 自动部署" />
 
 > 什么是持续集成（CI）？可以理解为「把代码推上去，让平台自动完成构建和发布」。旧文里用的是 Travis CI，现在直接用 GitHub Actions 就够了。所需权限已经写在工作流文件里。
 
@@ -356,7 +370,16 @@ git push -u origin main
 
 不想用 GitHub Pages？这几个平台也都可以免费托管静态站点，而且都遵循 **「连接仓库 → 执行 `pnpm build` → 发布 `dist/`」** 这一套流程，切到下面对应平台就能看配置和步骤：
 
-<ValaxyGuideHostMatrix />
+<LazyValaxyGuideHostMatrix lazy-min-height="320px" lazy-label="静态托管平台对照">
+  <template #placeholder>
+    <ul>
+      <li><strong>Netlify</strong>：内置 <code>netlify.toml</code>，导入仓库后按 <code>pnpm run build</code> 构建并发布 <code>dist</code> 目录。</li>
+      <li><strong>Vercel</strong>：内置 <code>vercel.json</code>（已配置 <code>cleanUrls</code>），Framework Preset 选 <code>Other</code>、构建命令 <code>pnpm build</code>、输出目录 <code>dist</code>。</li>
+      <li><strong>Cloudflare Pages</strong>：在控制台连接仓库，构建命令填 <code>pnpm build</code>、输出目录填 <code>dist</code>。</li>
+      <li><strong>GitHub Pages</strong>：使用内置 <code>.github/workflows/gh-pages.yml</code>，在仓库 Settings -&gt; Pages 选择 GitHub Actions 自动部署。</li>
+    </ul>
+  </template>
+</LazyValaxyGuideHostMatrix>
 
 更多平台细节（包括 Render、Nginx、Docker）见 [部署 | Valaxy](https://valaxy.site/zh/guide/deploy)。
 
@@ -400,7 +423,7 @@ const count = ref(0)
 
 先在右侧预览里点几次计数按钮，再改掉左侧标题并按 `Ctrl / ⌘ + S` 保存，可以看到标题会局部更新，但计数不会清零。也可以点底部的「模拟整页刷新」做个对比，或切到第二个标签看看 `<!-- more -->` 是怎么截取首页摘要的。
 
-<ValaxyWritingFlow />
+<LazyValaxyWritingFlow lazy-min-height="380px" lazy-label="写作即时预览" />
 
 顺带一提，这也是我在开头说「有些答案发生了变化」的其中一个原因。
 
@@ -511,7 +534,7 @@ export default defineValaxyConfig<UserThemeConfig>({
 
 比如你在写一篇周末随记，顺手链到一个还没建的本地页面。连上 MCP 后，AI 调用 `valaxy_check_page` 检查这篇文章，就能找出这个断链、标出对应的行号，并附上排查提示（点击下面带波浪线的链接就能看到）：
 
-<ValaxyGuideMcpCheck />
+<LazyValaxyGuideMcpCheck lazy-min-height="200px" lazy-label="MCP 诊断示例" />
 
 几点需要知道的：
 
@@ -656,10 +679,14 @@ footer: {
 
 如果你也像当年的我一样，手头没多少预算，不妨现在就新建一个 Markdown 文件，随便写下第一句吧。不必在意流量，也不必一开始就写得多好，哪怕全网只有你一个读者，这个网址依然是只属于你的小房间。
 
-<ValaxyGuideFirstPost />
+<LazyValaxyGuideFirstPost lazy-min-height="72px" lazy-label="小站立项卡" />
 
-<ValaxyGuideBlessing>永远相信美好的事情即将发生</ValaxyGuideBlessing>
+<LazyValaxyGuideBlessing lazy-min-height="48px" lazy-inline>永远相信美好的事情即将发生</LazyValaxyGuideBlessing>
 
 ---
 
-<ValaxyGuideFeedback />
+<LazyValaxyGuideFeedback lazy-min-height="180px" lazy-label="讨论与反馈">
+  <template #placeholder>
+    <p>文章相关的问题可以直接在文末评论区交流；如果是 Valaxy 本身的功能建议或 Bug，欢迎前往 <a href="https://github.com/YunYouJun/valaxy/discussions" target="_blank" rel="noopener noreferrer">Valaxy Discussions</a> 或 <a href="https://github.com/YunYouJun/valaxy/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> 反馈。</p>
+  </template>
+</LazyValaxyGuideFeedback>

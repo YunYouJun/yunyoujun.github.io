@@ -205,7 +205,7 @@ onMounted(() => {
       for (const entry of entries) {
         if (entry.isIntersecting) {
           const idx = headingToIndex.get(entry.target)
-          if (idx !== undefined)
+          if (idx !== undefined && readingIndex.value !== idx)
             readingIndex.value = idx
         }
       }

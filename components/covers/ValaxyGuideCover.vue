@@ -433,6 +433,7 @@ onUnmounted(() => {
 
   position: relative;
   isolation: isolate;
+  contain: layout style;
   width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -572,14 +573,22 @@ onUnmounted(() => {
   transition: opacity 320ms ease;
 }
 
-.is-orbiting .vg-cover-aura,
-.vg-cover-frame:has(.vg-cover-orbit-hit:hover) .vg-cover-aura {
+.is-orbiting .vg-cover-aura {
   opacity: 1;
 }
 
-.vg-cover-frame:has(.vg-cover-orbit-hit:hover) .vg-cover-panel-border,
 .is-orbiting .vg-cover-panel-border {
   stroke: var(--vg-cover-panel-border-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vg-cover-frame:has(.vg-cover-orbit-hit:hover) .vg-cover-aura {
+    opacity: 1;
+  }
+
+  .vg-cover-frame:has(.vg-cover-orbit-hit:hover) .vg-cover-panel-border {
+    stroke: var(--vg-cover-panel-border-hover);
+  }
 }
 
 .vg-cover-orbits {
@@ -594,14 +603,12 @@ onUnmounted(() => {
 
 .vg-cover-emblem-pulse {
   transform-origin: 1012.5px 431.5px;
-  animation: vg-cover-breathe 4.4s ease-in-out infinite alternate;
 }
 
 .vg-cover-comet {
   opacity: 0;
   transform-origin: 1012.5px 431.5px;
   transition: opacity 260ms ease;
-  animation: vg-cover-spin 16s linear infinite;
 }
 
 .is-orbiting .vg-cover-comet {
@@ -619,12 +626,41 @@ onUnmounted(() => {
 
 .vg-cover-tracer--a {
   stroke: var(--vg-cover-orbit-active);
-  animation: vg-cover-dash-a 7s linear infinite;
 }
 
 .vg-cover-tracer--b {
   stroke: var(--vg-cover-dot-b);
-  animation: vg-cover-dash-b 9s linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-orbiting .vg-cover-emblem-pulse {
+    animation-name: vg-cover-breathe;
+    animation-duration: 4.4s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+
+  .is-orbiting .vg-cover-comet {
+    animation-name: vg-cover-spin;
+    animation-duration: 16s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .is-orbiting .vg-cover-tracer--a {
+    animation-name: vg-cover-dash-a;
+    animation-duration: 7s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .is-orbiting .vg-cover-tracer--b {
+    animation-name: vg-cover-dash-b;
+    animation-duration: 9s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
 }
 
 .vg-cover-sat-halo {
@@ -636,11 +672,11 @@ onUnmounted(() => {
   opacity: 0.28;
 }
 
-.vg-cover-motion {
+.vg-cover .vg-cover-motion {
   animation-play-state: paused;
 }
 
-.is-playing .vg-cover-motion {
+.vg-cover.is-playing .vg-cover-motion {
   animation-play-state: running;
 }
 
@@ -782,6 +818,21 @@ onUnmounted(() => {
   }
 }
 
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .vg-cover {
+    --vg-cover-btn-bg: rgb(255 255 255 / 0.88);
+  }
+
+  :global(html.dark .vg-cover) {
+    --vg-cover-btn-bg: rgb(28 34 50 / 0.92);
+  }
+
+  .vg-cover-btn {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @keyframes vg-cover-spin {
   to {
     transform: rotate(360deg);
@@ -823,7 +874,8 @@ onUnmounted(() => {
     transition: none;
   }
 
-  .vg-cover-motion {
+  .vg-cover-motion,
+  .is-orbiting .vg-cover-motion {
     animation: none;
   }
 }

@@ -21,6 +21,7 @@
 }
 
 .vg-box {
+  contain: layout style;
   width: 100%;
   max-width: 100%;
   border: 1px solid var(--yun-surface-line);

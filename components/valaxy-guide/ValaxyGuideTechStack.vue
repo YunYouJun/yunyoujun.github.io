@@ -11,7 +11,7 @@ interface TechItem {
   logoSrc?: string
 }
 
-const logoUrl = `${import.meta.env.BASE_URL}images/valaxy-guide/valaxy-logo.png`
+const logoUrl = `${import.meta.env.BASE_URL}images/valaxy-guide/valaxy-logo-sm.webp`
 
 const stackItems: TechItem[] = [
   {
@@ -138,6 +138,7 @@ function handleKeydown(event: KeyboardEvent, index: number) {
 <style scoped>
 .vg-stack {
   box-sizing: border-box;
+  contain: layout style;
   margin: 1rem 0 1.4rem;
   padding: 0.72rem 0.85rem;
   border: 1px solid var(--yun-surface-line);
