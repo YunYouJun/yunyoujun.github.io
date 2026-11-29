@@ -9,7 +9,6 @@
   --yun-nav-border-color: var(--yun-surface-line);
   --yun-post-title-color: var(--va-c-text-dark);
   --yun-post-title-hover-color: var(--va-c-link);
-  --yun-post-title-font-weight: 650;
   --yun-post-title-letter-spacing: 0.01em;
   --yun-post-excerpt-line-height: 1.85;
   --yun-post-excerpt-color: var(--va-c-text-light);
@@ -38,16 +37,8 @@
 }
 
 .yun-home-layout {
-  .yun-card-body {
-    --va-font-sans: system-ui, sans-serif;
-    --va-font-serif: system-ui, sans-serif;
-    --yun-post-title-font-family: system-ui, sans-serif;
-
-    font-family: system-ui, sans-serif;
-  }
-
   .yun-home-prologue-content :is(.site-name, .site-author-name) {
-    font-family: 'Yun Home Serif', 'Songti SC', STSong, serif;
+    font-family: 'Yun Home Serif', var(--va-font-serif);
     font-weight: 900;
   }
 }
