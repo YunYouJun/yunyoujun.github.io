@@ -26,8 +26,10 @@ const hasCommentSection = shallowRef(false)
 const feedbackKind = shallowRef<'none' | 'prompt' | 'png' | 'flag'>('none')
 
 let storageReady = false
+let disposed = false
 let stampTimer: ReturnType<typeof setTimeout> | undefined
 let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+let commentFocusCleanup: (() => void) | undefined
 
 function formatLocalDate(date: Date): string {
   const year = date.getFullYear()
@@ -133,8 +135,9 @@ function stampCard() {
 }
 
 async function copyAiPrompt() {
-  await copyTextSafe(aiSetupPrompt.value)
-  setFeedback('prompt')
+  const copied = await copyTextSafe(aiSetupPrompt.value)
+  if (copied && !disposed)
+    setFeedback('prompt')
 }
 
 function wrapCanvasText(
@@ -381,23 +384,173 @@ function exportPostcardPng() {
   }
 }
 
-async function checkInToComments() {
-  const flagText = `来立个 Flag！准备搭「${state.siteTitle}」，写下第一句：${displayBody.value}`
-  await copyTextSafe(flagText)
-  setFeedback('flag')
-
-  const commentEl = document.querySelector<HTMLElement>('.yun-comment')
-  if (!commentEl)
+function clearCommentFocusWait(target?: () => void) {
+  if (target && commentFocusCleanup !== target)
     return
+  commentFocusCleanup?.()
+  commentFocusCleanup = undefined
+}
+
+function isCommentEditorReady(textarea: HTMLTextAreaElement | null): textarea is HTMLTextAreaElement {
+  if (!textarea || textarea.disabled || textarea.closest('[hidden], [inert]'))
+    return false
+
+  if (typeof window !== 'undefined') {
+    const style = window.getComputedStyle(textarea)
+    if (style.display === 'none' || style.visibility === 'hidden')
+      return false
+  }
+
+  return true
+}
+
+function focusCommentEditorWhenReady(
+  commentEl: HTMLElement,
+  allowedActiveEl: Element | null,
+  waitToken: () => void,
+): (() => void) | undefined {
+  const tryFocus = () => {
+    if (disposed || !commentEl.isConnected)
+      return true
+
+    const active = document.activeElement
+    if (
+      active instanceof Element
+      && active !== document.body
+      && active !== document.documentElement
+      && active !== allowedActiveEl
+    ) {
+      return true
+    }
+
+    const textarea = commentEl.querySelector<HTMLTextAreaElement>('textarea.wl-editor, textarea')
+    if (!isCommentEditorReady(textarea))
+      return false
+
+    clearCommentFocusWait(waitToken)
+    if (!textarea.value.trim())
+      textarea.focus({ preventScroll: true })
+    return true
+  }
+
+  if (tryFocus() || typeof MutationObserver === 'undefined') {
+    clearCommentFocusWait(waitToken)
+    return undefined
+  }
+
+  const observer = new MutationObserver(() => {
+    if (tryFocus())
+      clearCommentFocusWait(waitToken)
+  })
+  observer.observe(commentEl, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['disabled', 'hidden', 'inert', 'style', 'class'],
+  })
+
+  return () => observer.disconnect()
+}
+
+function checkInToComments(event?: Event) {
+  clearCommentFocusWait()
+
+  const initialActiveEl = typeof document !== 'undefined' ? document.activeElement : null
+  const triggerEl = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const commentEl = document.querySelector<HTMLElement>('.yun-comment')
+  const flagText = `来立个 Flag！准备搭「${state.siteTitle}」，写下第一句：${displayBody.value}`
+
+  // Run clipboard copy asynchronously so opening/scrolling to comments never blocks on it.
+  void copyTextSafe(flagText).then((copied) => {
+    if (!disposed && copied)
+      setFeedback('flag')
+  })
+
+  if (!commentEl?.isConnected || typeof document === 'undefined')
+    return
+
+  // Cancel only delayed editor focus if the reader moves focus or clicks elsewhere.
+  let canceled = false
+  let allowedActiveEl: Element | null = initialActiveEl
+  let isInternalHostFocusing = false
+  let expectedInternalHost: HTMLElement | null = null
+  let internalTransferConsumed = false
+  let stopObserver: (() => void) | undefined
+  let cleanupFocusWait: (() => void) | undefined
+
+  const isTriggerTarget = (target: EventTarget | null) =>
+    target instanceof Node && Boolean(triggerEl?.contains(target))
+
+  const onFocusIn = (e: FocusEvent) => {
+    if (
+      isInternalHostFocusing
+      && !internalTransferConsumed
+      && expectedInternalHost !== null
+      && e.target === expectedInternalHost
+    ) {
+      internalTransferConsumed = true
+      allowedActiveEl = expectedInternalHost
+      return
+    }
+    clearCommentFocusWait(cleanupFocusWait)
+  }
+  const onDocumentClick = (e: MouseEvent) => {
+    if (!isTriggerTarget(e.target))
+      clearCommentFocusWait(cleanupFocusWait)
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.key === 'Tab')
+      clearCommentFocusWait(cleanupFocusWait)
+  }
+
+  document.addEventListener('focusin', onFocusIn, true)
+  document.addEventListener('click', onDocumentClick, true)
+  document.addEventListener('keydown', onKeyDown, true)
+
+  cleanupFocusWait = () => {
+    canceled = true
+    stopObserver?.()
+    stopObserver = undefined
+    document.removeEventListener('focusin', onFocusIn, true)
+    document.removeEventListener('click', onDocumentClick, true)
+    document.removeEventListener('keydown', onKeyDown, true)
+  }
+  commentFocusCleanup = cleanupFocusWait
+
+  commentEl.dispatchEvent(new CustomEvent('yun:activate-comment', {
+    bubbles: true,
+    detail: {
+      onHostFocus: (host: HTMLElement, focusHost: () => void) => {
+        if (internalTransferConsumed) {
+          focusHost()
+          return
+        }
+        expectedInternalHost = host
+        isInternalHostFocusing = true
+        try {
+          focusHost()
+          if (!internalTransferConsumed && document.activeElement === host) {
+            internalTransferConsumed = true
+            allowedActiveEl = host
+          }
+        }
+        finally {
+          isInternalHostFocusing = false
+          expectedInternalHost = null
+        }
+      },
+    },
+  }))
 
   commentEl.scrollIntoView({
     behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     block: 'start',
   })
 
-  const textarea = commentEl.querySelector<HTMLTextAreaElement>('textarea.wl-editor, textarea')
-  if (textarea && !textarea.value.trim())
-    textarea.focus({ preventScroll: true })
+  if (canceled)
+    return
+
+  stopObserver = focusCommentEditorWhenReady(commentEl, allowedActiveEl, cleanupFocusWait)
 }
 
 onMounted(() => {
@@ -439,8 +592,10 @@ watch([title, body, stamped], ([nextTitle, nextBody, nextStamped]) => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   clearTimeout(stampTimer)
   clearTimeout(feedbackTimer)
+  clearCommentFocusWait()
 })
 </script>
 
@@ -633,7 +788,7 @@ onBeforeUnmount(() => {
               <span>{{ feedbackKind === 'png' ? '已保存明信片' : '保存明信片 PNG' }}</span>
             </button>
 
-            <button v-if="hasCommentSection" type="button" class="vg-btn" @click="checkInToComments">
+            <button v-if="hasCommentSection" type="button" class="vg-btn" @click="checkInToComments($event)">
               <span :class="feedbackKind === 'flag' ? 'i-ri-check-line' : 'i-ri-chat-3-line'" aria-hidden="true" />
               <span>{{ feedbackKind === 'flag' ? '已复制，前往评论区' : '去评论区立个 Flag' }}</span>
             </button>

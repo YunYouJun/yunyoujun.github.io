@@ -5,7 +5,7 @@ import ValaxyGuideFrame from './valaxy-guide/ValaxyGuideFrame.vue'
 
 type FlowTab = 'hmr' | 'more'
 
-const logoUrl = `${import.meta.env.BASE_URL}images/valaxy-guide/valaxy-logo.png`
+const logoUrl = `${import.meta.env.BASE_URL}images/valaxy-guide/valaxy-logo-sm.webp`
 
 const sampleParagraphs = [
   '今天用 pnpm create valaxy 搭好了个人小站，默认自带了 Yun 主题。',

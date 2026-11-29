@@ -41,24 +41,43 @@
 .markdown-body .inline-tech-icon--valaxy {
   width: 1.2em;
   height: 1.2em;
-  background: url('/images/valaxy-guide/valaxy-logo.png') center / contain no-repeat;
+  background: url('/images/valaxy-guide/valaxy-logo-sm.webp') center / contain no-repeat;
 }
 
-.markdown-body a:has(> .inline-tech-icon):is(:hover, :focus-visible) .inline-tech-icon {
+.markdown-body a:has(> .inline-tech-icon):focus-visible .inline-tech-icon {
   transform: translateY(-1.5px) scale(1.08);
 }
 
-.markdown-body a:has(> .inline-tech-icon):is(:hover, :focus-visible) .i-logos-react {
+.markdown-body a:has(> .inline-tech-icon):focus-visible .i-logos-react {
   transform: rotate(180deg) scale(1.06);
   transition-duration: 520ms;
 }
 
-.markdown-body a:has(> .inline-tech-icon):is(:hover, :focus-visible) .i-ri-cloud-line {
+.markdown-body a:has(> .inline-tech-icon):focus-visible .i-ri-cloud-line {
   animation: inline-tech-cloud-float 900ms ease-in-out infinite;
 }
 
-.markdown-body a:has(> .inline-tech-icon):is(:hover, :focus-visible) .inline-tech-icon--valaxy {
+.markdown-body a:has(> .inline-tech-icon):focus-visible .inline-tech-icon--valaxy {
   transform: translateY(-1.5px) scale(1.14) rotate(-8deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .markdown-body a:has(> .inline-tech-icon):hover .inline-tech-icon {
+    transform: translateY(-1.5px) scale(1.08);
+  }
+
+  .markdown-body a:has(> .inline-tech-icon):hover .i-logos-react {
+    transform: rotate(180deg) scale(1.06);
+    transition-duration: 520ms;
+  }
+
+  .markdown-body a:has(> .inline-tech-icon):hover .i-ri-cloud-line {
+    animation: inline-tech-cloud-float 900ms ease-in-out infinite;
+  }
+
+  .markdown-body a:has(> .inline-tech-icon):hover .inline-tech-icon--valaxy {
+    transform: translateY(-1.5px) scale(1.14) rotate(-8deg);
+  }
 }
 
 @keyframes inline-tech-cloud-float {

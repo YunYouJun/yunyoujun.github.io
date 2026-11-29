@@ -13,6 +13,7 @@ function scrollToComments() {
   if (!commentEl)
     return
 
+  commentEl.dispatchEvent(new CustomEvent('yun:activate-comment', { bubbles: true }))
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   commentEl.scrollIntoView({
     behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -113,7 +114,7 @@ function scrollToComments() {
   flex: none;
   width: 1rem;
   height: 1rem;
-  background: url('/images/valaxy-guide/valaxy-logo.png') center / contain no-repeat;
+  background: url('/images/valaxy-guide/valaxy-logo-sm.webp') center / contain no-repeat;
 }
 
 .vg-feedback-desc {
