@@ -655,37 +655,6 @@ test('cover pauses orbiting animations when scrolled offscreen', async ({ page }
   expect(pausedMetrics.map(item => item.state)).toEqual(['paused', 'paused', 'paused', 'paused'])
 })
 
-test('keyboard activation on lazy placeholder loads widget and moves focus inside', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-  await page.addInitScript(() => {
-    const OriginalIO = window.IntersectionObserver
-    window.IntersectionObserver = class extends OriginalIO {
-      observe(target: Element) {
-        if (target instanceof HTMLElement && target.dataset.lazyComponent === 'ValaxyGuideTechStack')
-          return
-        super.observe(target)
-      }
-    }
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  const stackHost = page.locator('[data-lazy-component="ValaxyGuideTechStack"]')
-  const loadBtn = stackHost.locator('.lazy-viewport-load-btn')
-  await expect(loadBtn).toBeAttached()
-  await loadBtn.focus()
-  await expect(loadBtn).toBeFocused()
-  await expect(stackHost).toHaveAttribute('data-lazy-state', 'idle')
-  await page.keyboard.press('Enter')
-
-  await expect(stackHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
-  await expect(stackHost.locator('.vg-stack [role="tab"]').first()).toBeFocused({ timeout: 12000 })
-})
-
 test('cold deep-link fragment navigation stays anchored and loads nearby widgets cleanly', async ({ page }) => {
   test.skip(
     isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
@@ -743,635 +712,6 @@ test('cold deep-link fragment navigation stays anchored and loads nearby widgets
   expect(pageErrors).toEqual([])
 })
 
-test('tabbing away during delayed lazy load preserves reader focus', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  let releaseStackChunk!: () => void
-  const stackGate = new Promise<void>((resolve) => {
-    releaseStackChunk = resolve
-  })
-  let markStackRequested!: () => void
-  const stackRequested = new Promise<void>((resolve) => {
-    markStackRequested = resolve
-  })
-
-  await page.route('**/assets/ValaxyGuideTechStack*.js', async (route) => {
-    markStackRequested()
-    await stackGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  const stackHost = page.locator('[data-lazy-component="ValaxyGuideTechStack"]')
-  const loadBtn = stackHost.locator('.lazy-viewport-load-btn')
-  await expect(loadBtn).toBeAttached()
-  await loadBtn.focus()
-  if (await stackHost.getAttribute('data-lazy-state') === 'idle')
-    await page.keyboard.press('Enter')
-
-  await stackRequested
-  await expect(stackHost).toHaveAttribute('data-lazy-state', 'loading')
-  await expect(loadBtn).toBeFocused()
-
-  await page.keyboard.press('Shift+Tab')
-  const movedOutside = await page.evaluate(() => {
-    const host = document.querySelector('[data-lazy-component="ValaxyGuideTechStack"]')
-    const active = document.activeElement
-    return Boolean(
-      active
-      && active !== document.body
-      && active !== document.documentElement
-      && host
-      && !host.contains(active),
-    )
-  })
-  expect(movedOutside).toBe(true)
-
-  releaseStackChunk()
-  await expect(stackHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
-
-  const stayedOutside = await page.evaluate(() => {
-    const host = document.querySelector('[data-lazy-component="ValaxyGuideTechStack"]')
-    const active = document.activeElement
-    return Boolean(
-      active
-      && active !== document.body
-      && active !== document.documentElement
-      && host
-      && !host.contains(active),
-    )
-  })
-  expect(stayedOutside).toBe(true)
-})
-
-test('failed lazy load keeps static checklist links and focus on Retry, then loads on Retry', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  let attempts = 0
-  let releaseFail!: () => void
-  const failGate = new Promise<void>((resolve) => {
-    releaseFail = resolve
-  })
-  let markFirstAttempt!: () => void
-  const firstAttemptStarted = new Promise<void>((resolve) => {
-    markFirstAttempt = resolve
-  })
-
-  await page.route(/\/assets\/ValaxyGuideEnvChecklist[^/]*\.js(?:\?|$)/, async (route) => {
-    attempts += 1
-    if (attempts === 1) {
-      markFirstAttempt()
-      await failGate
-      await route.abort('failed')
-      return
-    }
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  const envHost = page.locator('[data-lazy-component="ValaxyGuideEnvChecklist"]')
-  const loadBtn = envHost.locator('.lazy-viewport-load-btn')
-  await expect(loadBtn).toBeAttached()
-  await loadBtn.focus()
-  if (await envHost.getAttribute('data-lazy-state') === 'idle')
-    await page.keyboard.press('Enter')
-
-  await firstAttemptStarted
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'loading')
-  await expect(loadBtn).toBeFocused()
-
-  releaseFail()
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'error', { timeout: 12000 })
-  await expect(envHost.locator('.lazy-viewport-retry').first()).toBeFocused()
-  await expect(envHost.locator('.lazy-viewport-reload')).toBeVisible()
-  await expect(envHost.locator('a[href="https://nodejs.org/"]')).toBeVisible()
-  await expect(envHost).toContainText('node --version')
-
-  await page.keyboard.press('Enter')
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
-  await expect(envHost.locator('.vg-env')).toBeVisible()
-
-  const focusedInside = await page.evaluate(() => {
-    const host = document.querySelector('[data-lazy-component="ValaxyGuideEnvChecklist"]')
-    return Boolean(host && document.activeElement && host.contains(document.activeElement))
-  })
-  expect(focusedInside).toBe(true)
-})
-
-test('failed dependency chunk keeps static checklist links and focus on Retry, then loads on Retry', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  let retryOneReturned503 = false
-  let retryTwoContinued = false
-  let releaseFail!: () => void
-  const failGate = new Promise<void>((resolve) => {
-    releaseFail = resolve
-  })
-  let markFirstAttempt!: () => void
-  const firstAttemptStarted = new Promise<void>((resolve) => {
-    markFirstAttempt = resolve
-  })
-
-  await page.route(/\/assets\/ValaxyGuideFrame[^/]*\.js(?:\?|$)/, async (route) => {
-    const retryParam = new URL(route.request().url()).searchParams.get('lazy-retry')
-    if (!retryParam) {
-      markFirstAttempt()
-      await failGate
-      await route.abort('failed')
-      return
-    }
-    if (retryParam === '1') {
-      retryOneReturned503 = true
-      await route.fulfill({
-        status: 503,
-        contentType: 'text/plain',
-        body: 'Service Unavailable',
-      })
-      return
-    }
-    retryTwoContinued = true
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  const envHost = page.locator('[data-lazy-component="ValaxyGuideEnvChecklist"]')
-  const loadBtn = envHost.locator('.lazy-viewport-load-btn')
-  await expect(loadBtn).toBeAttached()
-  await loadBtn.focus()
-  if (await envHost.getAttribute('data-lazy-state') === 'idle')
-    await page.keyboard.press('Enter')
-
-  await firstAttemptStarted
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'loading')
-  await expect(loadBtn).toBeFocused()
-
-  releaseFail()
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'error', { timeout: 12000 })
-  await expect(envHost.locator('.lazy-viewport-retry').first()).toBeFocused()
-  await expect(envHost.locator('.lazy-viewport-reload')).toBeVisible()
-  await expect(envHost.locator('a[href="https://nodejs.org/"]')).toBeVisible()
-  await expect(envHost).toContainText('node --version')
-
-  // First Retry keeps ValaxyGuideFrame failing: widget must remain in error without losing entry URL
-  await page.keyboard.press('Enter')
-  await expect.poll(() => retryOneReturned503).toBe(true)
-  await expect(envHost.locator('.lazy-viewport-hint')).toContainText('建议刷新页面重试', { timeout: 12000 })
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'error')
-  await expect(envHost.locator('.lazy-viewport-retry').first()).toBeFocused()
-  await expect(envHost.locator('a[href="https://nodejs.org/"]')).toBeVisible()
-
-  // Second Retry succeeds cleanly using the preserved checklist entry URL
-  await page.keyboard.press('Enter')
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
-  await expect(envHost.locator('.vg-env')).toBeVisible()
-  expect(retryTwoContinued).toBe(true)
-
-  const focusedInside = await page.evaluate(() => {
-    const host = document.querySelector('[data-lazy-component="ValaxyGuideEnvChecklist"]')
-    return Boolean(host && document.activeElement && host.contains(document.activeElement))
-  })
-  expect(focusedInside).toBe(true)
-})
-
-test('comment loader preserves focus on Enter activation and reserves min-height while loading', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  await page.addInitScript(() => {
-    const OriginalIO = window.IntersectionObserver
-    window.IntersectionObserver = class extends OriginalIO {
-      observe(target: Element) {
-        if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
-          return
-        super.observe(target)
-      }
-    }
-  })
-
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
-  })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
-  })
-
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  const commentHost = page.locator('.yun-comment-host')
-  const commentLoadBtn = page.locator('.yun-comment-load-btn')
-  await expect(commentLoadBtn).toBeAttached()
-  await commentLoadBtn.focus()
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
-  await expect(commentLoadBtn).toBeFocused()
-
-  await page.keyboard.press('Enter')
-  await walineRequested
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
-  await expect(commentHost).toBeFocused()
-  await expect(commentHost).toHaveCSS('min-height', '220px')
-  const pendingBox = await commentHost.boundingBox()
-  expect(pendingBox?.height).toBeGreaterThanOrEqual(220)
-
-  releaseWaline()
-  await expect(page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()).toBeVisible({ timeout: 12000 })
-})
-
-test('delayed comment shortcut cancels on non-focusing click outside trigger', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
-  })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
-  })
-
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
-  await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
-  const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
-  await flagBtn.click()
-  await walineRequested
-
-  await page.evaluate(() => {
-    const scope = window as unknown as { __cancelFocusInCount?: number }
-    scope.__cancelFocusInCount = 0
-    document.addEventListener('focusin', () => {
-      scope.__cancelFocusInCount = (scope.__cancelFocusInCount ?? 0) + 1
-    }, { capture: true })
-  })
-
-  await page.locator('.yun-footer .copyright > span').first().click()
-  const focusInCount = await page.evaluate(
-    () => (window as unknown as { __cancelFocusInCount?: number }).__cancelFocusInCount ?? 0,
-  )
-  expect(focusInCount).toBe(0)
-
-  releaseWaline()
-  const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
-  await expect(editor).toBeVisible({ timeout: 12000 })
-  await expect(editor).not.toBeFocused()
-})
-
-test('delayed comment shortcut cancels on focus-only movement into comment host', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
-  })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
-  })
-
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
-  await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
-  const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
-  await flagBtn.click()
-  await walineRequested
-
-  await page.evaluate(() => {
-    const scope = window as unknown as { __cancelClickCount?: number }
-    scope.__cancelClickCount = 0
-    document.addEventListener('click', () => {
-      scope.__cancelClickCount = (scope.__cancelClickCount ?? 0) + 1
-    }, { capture: true })
-  })
-
-  const commentHost = page.locator('.yun-comment-host')
-  await commentHost.focus()
-  await expect(commentHost).toBeFocused()
-  await flagBtn.focus()
-  await expect(flagBtn).toBeFocused()
-  const clickCount = await page.evaluate(
-    () => (window as unknown as { __cancelClickCount?: number }).__cancelClickCount ?? 0,
-  )
-  expect(clickCount).toBe(0)
-
-  releaseWaline()
-  const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
-  await expect(editor).toBeVisible({ timeout: 12000 })
-  await expect(editor).not.toBeFocused()
-  await expect(flagBtn).toBeFocused()
-})
-
-test('unfocused programmatic shortcut cancels when independent focus returns to shortcut', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  await page.addInitScript(() => {
-    const OriginalIO = window.IntersectionObserver
-    window.IntersectionObserver = class extends OriginalIO {
-      observe(target: Element) {
-        if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
-          return
-        super.observe(target)
-      }
-    }
-  })
-
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
-  })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
-  })
-
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
-  await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
-
-  const commentHost = page.locator('.yun-comment-host')
-  const commentLoadBtn = page.locator('.yun-comment-load-btn')
-  await expect(commentLoadBtn).toBeAttached()
-  await commentLoadBtn.focus()
-  await expect(commentLoadBtn).toBeFocused()
-
-  const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
-  await flagBtn.evaluate((el) => {
-    const button = el as HTMLButtonElement
-    button.click()
-  })
-
-  await walineRequested
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
-  await expect(commentHost).toBeFocused()
-
-  // Independent .focus() back to the shortcut button must cancel the pending handoff.
-  await flagBtn.focus()
-  await expect(flagBtn).toBeFocused()
-
-  releaseWaline()
-  const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
-  await expect(editor).toBeVisible({ timeout: 12000 })
-  await expect(editor).not.toBeFocused()
-  await expect(flagBtn).toBeFocused()
-})
-
-test('unfocused programmatic double-click from comment placeholder keeps and hands off focus to delayed editor', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  await page.addInitScript(() => {
-    const OriginalIO = window.IntersectionObserver
-    window.IntersectionObserver = class extends OriginalIO {
-      observe(target: Element) {
-        if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
-          return
-        super.observe(target)
-      }
-    }
-  })
-
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
-  })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
-  })
-
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
-  await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
-
-  const commentHost = page.locator('.yun-comment-host')
-  const commentLoadBtn = page.locator('.yun-comment-load-btn')
-  await expect(commentLoadBtn).toBeAttached()
-  await commentLoadBtn.focus()
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
-  await expect(commentLoadBtn).toBeFocused()
-
-  const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
-  await flagBtn.evaluate((el) => {
-    const button = el as HTMLButtonElement
-    button.click()
-    button.click()
-  })
-
-  await walineRequested
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
-  await expect(commentHost).toBeFocused()
-
-  releaseWaline()
-  const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
-  await expect(editor).toBeVisible({ timeout: 12000 })
-  await expect(editor).toBeFocused({ timeout: 12000 })
-})
-
-test('shortcut cancels when independent blur and focus of comment host occur during activation dispatch', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  await page.addInitScript(() => {
-    const OriginalIO = window.IntersectionObserver
-    window.IntersectionObserver = class extends OriginalIO {
-      observe(target: Element) {
-        if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
-          return
-        super.observe(target)
-      }
-    }
-  })
-
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
-  })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
-  })
-
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
-  await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
-
-  const commentHost = page.locator('.yun-comment-host')
-  const commentLoadBtn = page.locator('.yun-comment-load-btn')
-  await expect(commentLoadBtn).toBeAttached()
-  await commentLoadBtn.focus()
-  await expect(commentLoadBtn).toBeFocused()
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
-
-  const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
-  await flagBtn.evaluate((el) => {
-    const scope = window as unknown as {
-      __sameDispatchListenerFired?: boolean
-      __sameDispatchHostFocusObserved?: boolean
-    }
-    scope.__sameDispatchListenerFired = false
-    scope.__sameDispatchHostFocusObserved = false
-    const host = document.querySelector('.yun-comment-host') as HTMLElement
-    window.addEventListener('yun:activate-comment', () => {
-      scope.__sameDispatchListenerFired = true
-      scope.__sameDispatchHostFocusObserved = document.activeElement === host
-      host.blur()
-      host.focus()
-    }, { once: true })
-    const button = el as HTMLButtonElement
-    button.click()
-  })
-
-  await walineRequested
-  const dispatchCheck = await page.evaluate(() => {
-    const scope = window as unknown as {
-      __sameDispatchListenerFired?: boolean
-      __sameDispatchHostFocusObserved?: boolean
-    }
-    return {
-      fired: scope.__sameDispatchListenerFired ?? false,
-      hadHostFocus: scope.__sameDispatchHostFocusObserved ?? false,
-    }
-  })
-  expect(dispatchCheck).toEqual({ fired: true, hadHostFocus: true })
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
-  await expect(commentHost).toBeFocused()
-
-  releaseWaline()
-  const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
-  await expect(editor).toBeVisible({ timeout: 12000 })
-  await expect(editor).not.toBeFocused()
-  await expect(commentHost).toBeFocused()
-})
-
-async function activateLazyWidgetOnce(host: ReturnType<Page['locator']>) {
-  const loadBtn = host.locator('.lazy-viewport-load-btn')
-  await expect(loadBtn).toBeAttached()
-  await loadBtn.scrollIntoViewIfNeeded()
-  await host.evaluate((el) => {
-    if (el.getAttribute('data-lazy-state') === 'idle')
-      el.querySelector<HTMLButtonElement>('.lazy-viewport-load-btn')?.click()
-  })
-}
-
-test('delayed lazy load preserves focus on equivalent checklist link when widget mounts', async ({ page }) => {
-  test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
-  )
-
-  let releaseEnvChunk!: () => void
-  const envChunkGate = new Promise<void>((resolve) => {
-    releaseEnvChunk = resolve
-  })
-  let markEnvChunkRequested!: () => void
-  const envChunkRequested = new Promise<void>((resolve) => {
-    markEnvChunkRequested = resolve
-  })
-
-  await page.route(/\/assets\/ValaxyGuideEnvChecklist[^/]*\.js(?:\?|$)/, async (route) => {
-    markEnvChunkRequested()
-    await envChunkGate
-    await route.continue()
-  })
-
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
-
-  const envHost = page.locator('[data-lazy-component="ValaxyGuideEnvChecklist"]')
-  await activateLazyWidgetOnce(envHost)
-
-  await envChunkRequested
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'loading')
-
-  const fallbackNodeLink = envHost.locator('.lazy-viewport-static a[href="https://nodejs.org/"]')
-  await fallbackNodeLink.focus()
-  await expect(fallbackNodeLink).toBeFocused()
-
-  releaseEnvChunk()
-  await expect(envHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
-
-  const mountedNodeLink = envHost.locator('.vg-env a[href="https://nodejs.org/"]')
-  await expect(mountedNodeLink).toBeVisible()
-  await expect(mountedNodeLink).toBeFocused()
-})
-
 test('non-opt-in posts keep eager comments without lazy placeholder', async ({ page }) => {
   await page.goto('/posts/cook-app', { waitUntil: 'domcontentloaded' })
   await waitForHydration(page)
@@ -1383,102 +723,769 @@ test('non-opt-in posts keep eager comments without lazy placeholder', async ({ p
   await expect(commentSection.locator('textarea.wl-editor, .wl-panel').first()).toBeVisible({ timeout: 12000 })
 })
 
-test('focus change during pending clipboard write cancels only editor focus while still opening comments', async ({ page }) => {
+test.describe('lazy loading and comment focus state machine', () => {
   test.skip(
-    isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
-    'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    ({ isMobile, colorScheme }) => Boolean(isMobile || colorScheme === 'dark'),
+    'Desktop covers viewport- and theme-independent retry/focus state machine',
   )
 
-  await page.addInitScript(() => {
-    const OriginalIO = window.IntersectionObserver
-    window.IntersectionObserver = class extends OriginalIO {
-      observe(target: Element) {
-        if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
-          return
-        super.observe(target)
+  test('keyboard activation on lazy placeholder loads widget and moves focus inside', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+    await page.addInitScript(() => {
+      const OriginalIO = window.IntersectionObserver
+      window.IntersectionObserver = class extends OriginalIO {
+        observe(target: Element) {
+          if (target instanceof HTMLElement && target.dataset.lazyComponent === 'ValaxyGuideTechStack')
+            return
+          super.observe(target)
+        }
       }
-    }
-
-    const scope = window as unknown as {
-      __releaseClipboard?: () => void
-      __clipboardStarted?: boolean
-      __commentScrollCount?: number
-    }
-    scope.__clipboardStarted = false
-    scope.__commentScrollCount = 0
-
-    const origScrollIntoView = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
-      if (this instanceof HTMLElement && this.classList.contains('yun-comment'))
-        scope.__commentScrollCount = (scope.__commentScrollCount ?? 0) + 1
-      return origScrollIntoView.call(this, arg)
-    }
-
-    const writeText = () => {
-      scope.__clipboardStarted = true
-      return new Promise<void>((resolve) => {
-        scope.__releaseClipboard = resolve
-      })
-    }
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
     })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const stackHost = page.locator('[data-lazy-component="ValaxyGuideTechStack"]')
+    const loadBtn = stackHost.locator('.lazy-viewport-load-btn')
+    await expect(loadBtn).toBeAttached()
+    await loadBtn.focus()
+    await expect(loadBtn).toBeFocused()
+    await expect(stackHost).toHaveAttribute('data-lazy-state', 'idle')
+    await page.keyboard.press('Enter')
+
+    await expect(stackHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
+    await expect(stackHost.locator('.vg-stack [role="tab"]').first()).toBeFocused({ timeout: 12000 })
   })
 
-  let releaseWaline!: () => void
-  const walineGate = new Promise<void>((resolve) => {
-    releaseWaline = resolve
+  test('tabbing away during delayed lazy load preserves reader focus', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    let releaseStackChunk!: () => void
+    const stackGate = new Promise<void>((resolve) => {
+      releaseStackChunk = resolve
+    })
+    let markStackRequested!: () => void
+    const stackRequested = new Promise<void>((resolve) => {
+      markStackRequested = resolve
+    })
+
+    await page.route('**/assets/ValaxyGuideTechStack*.js', async (route) => {
+      markStackRequested()
+      await stackGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const stackHost = page.locator('[data-lazy-component="ValaxyGuideTechStack"]')
+    const loadBtn = stackHost.locator('.lazy-viewport-load-btn')
+    await expect(loadBtn).toBeAttached()
+    await loadBtn.focus()
+    if (await stackHost.getAttribute('data-lazy-state') === 'idle')
+      await page.keyboard.press('Enter')
+
+    await stackRequested
+    await expect(stackHost).toHaveAttribute('data-lazy-state', 'loading')
+    await expect(loadBtn).toBeFocused()
+
+    await page.keyboard.press('Shift+Tab')
+    const movedOutside = await page.evaluate(() => {
+      const host = document.querySelector('[data-lazy-component="ValaxyGuideTechStack"]')
+      const active = document.activeElement
+      return Boolean(
+        active
+        && active !== document.body
+        && active !== document.documentElement
+        && host
+        && !host.contains(active),
+      )
+    })
+    expect(movedOutside).toBe(true)
+
+    releaseStackChunk()
+    await expect(stackHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
+
+    const stayedOutside = await page.evaluate(() => {
+      const host = document.querySelector('[data-lazy-component="ValaxyGuideTechStack"]')
+      const active = document.activeElement
+      return Boolean(
+        active
+        && active !== document.body
+        && active !== document.documentElement
+        && host
+        && !host.contains(active),
+      )
+    })
+    expect(stayedOutside).toBe(true)
   })
-  let markWalineRequested!: () => void
-  const walineRequested = new Promise<void>((resolve) => {
-    markWalineRequested = resolve
+
+  test('failed lazy load keeps static checklist links and focus on Retry, then loads on Retry', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    let attempts = 0
+    let releaseFail!: () => void
+    const failGate = new Promise<void>((resolve) => {
+      releaseFail = resolve
+    })
+    let markFirstAttempt!: () => void
+    const firstAttemptStarted = new Promise<void>((resolve) => {
+      markFirstAttempt = resolve
+    })
+
+    await page.route(/\/assets\/ValaxyGuideEnvChecklist[^/]*\.js(?:\?|$)/, async (route) => {
+      attempts += 1
+      if (attempts === 1) {
+        markFirstAttempt()
+        await failGate
+        await route.abort('failed')
+        return
+      }
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const envHost = page.locator('[data-lazy-component="ValaxyGuideEnvChecklist"]')
+    const loadBtn = envHost.locator('.lazy-viewport-load-btn')
+    await expect(loadBtn).toBeAttached()
+    await loadBtn.focus()
+    if (await envHost.getAttribute('data-lazy-state') === 'idle')
+      await page.keyboard.press('Enter')
+
+    await firstAttemptStarted
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'loading')
+    await expect(loadBtn).toBeFocused()
+
+    releaseFail()
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'error', { timeout: 12000 })
+    await expect(envHost.locator('.lazy-viewport-retry').first()).toBeFocused()
+    await expect(envHost.locator('.lazy-viewport-reload')).toBeVisible()
+    await expect(envHost.locator('a[href="https://nodejs.org/"]')).toBeVisible()
+    await expect(envHost).toContainText('node --version')
+
+    await page.keyboard.press('Enter')
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
+    await expect(envHost.locator('.vg-env')).toBeVisible()
+
+    const focusedInside = await page.evaluate(() => {
+      const host = document.querySelector('[data-lazy-component="ValaxyGuideEnvChecklist"]')
+      return Boolean(host && document.activeElement && host.contains(document.activeElement))
+    })
+    expect(focusedInside).toBe(true)
   })
 
-  await page.route('**/assets/YunWaline*.js', async (route) => {
-    markWalineRequested()
-    await walineGate
-    await route.continue()
+  test('failed dependency chunk keeps static checklist links and focus on Retry, then loads on Retry', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    let retryOneReturned503 = false
+    let retryTwoContinued = false
+    let releaseFail!: () => void
+    const failGate = new Promise<void>((resolve) => {
+      releaseFail = resolve
+    })
+    let markFirstAttempt!: () => void
+    const firstAttemptStarted = new Promise<void>((resolve) => {
+      markFirstAttempt = resolve
+    })
+
+    await page.route(/\/assets\/ValaxyGuideFrame[^/]*\.js(?:\?|$)/, async (route) => {
+      const retryParam = new URL(route.request().url()).searchParams.get('lazy-retry')
+      if (!retryParam) {
+        markFirstAttempt()
+        await failGate
+        await route.abort('failed')
+        return
+      }
+      if (retryParam === '1') {
+        retryOneReturned503 = true
+        await route.fulfill({
+          status: 503,
+          contentType: 'text/plain',
+          body: 'Service Unavailable',
+        })
+        return
+      }
+      retryTwoContinued = true
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const envHost = page.locator('[data-lazy-component="ValaxyGuideEnvChecklist"]')
+    const loadBtn = envHost.locator('.lazy-viewport-load-btn')
+    await expect(loadBtn).toBeAttached()
+    await loadBtn.focus()
+    if (await envHost.getAttribute('data-lazy-state') === 'idle')
+      await page.keyboard.press('Enter')
+
+    await firstAttemptStarted
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'loading')
+    await expect(loadBtn).toBeFocused()
+
+    releaseFail()
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'error', { timeout: 12000 })
+    await expect(envHost.locator('.lazy-viewport-retry').first()).toBeFocused()
+    await expect(envHost.locator('.lazy-viewport-reload')).toBeVisible()
+    await expect(envHost.locator('a[href="https://nodejs.org/"]')).toBeVisible()
+    await expect(envHost).toContainText('node --version')
+
+    // First Retry keeps ValaxyGuideFrame failing: widget must remain in error without losing entry URL
+    await page.keyboard.press('Enter')
+    await expect.poll(() => retryOneReturned503).toBe(true)
+    await expect(envHost.locator('.lazy-viewport-hint')).toContainText('建议刷新页面重试', { timeout: 12000 })
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'error')
+    await expect(envHost.locator('.lazy-viewport-retry').first()).toBeFocused()
+    await expect(envHost.locator('a[href="https://nodejs.org/"]')).toBeVisible()
+
+    // Second Retry succeeds cleanly using the preserved checklist entry URL
+    await page.keyboard.press('Enter')
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
+    await expect(envHost.locator('.vg-env')).toBeVisible()
+    expect(retryTwoContinued).toBe(true)
+
+    const focusedInside = await page.evaluate(() => {
+      const host = document.querySelector('[data-lazy-component="ValaxyGuideEnvChecklist"]')
+      return Boolean(host && document.activeElement && host.contains(document.activeElement))
+    })
+    expect(focusedInside).toBe(true)
   })
 
-  await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
-  await waitForHydration(page)
+  test('comment loader preserves focus on Enter activation and reserves min-height while loading', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
 
-  await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
-  await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+    await page.addInitScript(() => {
+      const OriginalIO = window.IntersectionObserver
+      window.IntersectionObserver = class extends OriginalIO {
+        observe(target: Element) {
+          if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
+            return
+          super.observe(target)
+        }
+      }
+    })
 
-  const commentHost = page.locator('.yun-comment-host')
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
-  expect(
-    await page.evaluate(() => (window as unknown as { __commentScrollCount?: number }).__commentScrollCount ?? 0),
-  ).toBe(0)
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
 
-  const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
-  await flagBtn.click()
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
 
-  // Move focus away while clipboard writeText is still pending.
-  await page.waitForFunction(() => Boolean((window as unknown as { __clipboardStarted?: boolean }).__clipboardStarted))
-  const anotherControl = page.locator('.vg-firstpost button, .vg-firstpost input').first()
-  await anotherControl.focus()
-  await expect(anotherControl).toBeFocused()
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
 
-  // Comment activation, scrolling, and Waline fetch still start immediately before clipboard resolves.
-  await walineRequested
-  await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
-  expect(
-    await page.evaluate(() => (window as unknown as { __commentScrollCount?: number }).__commentScrollCount ?? 0),
-  ).toBeGreaterThanOrEqual(1)
+    const commentHost = page.locator('.yun-comment-host')
+    const commentLoadBtn = page.locator('.yun-comment-load-btn')
+    await expect(commentLoadBtn).toBeAttached()
+    await commentLoadBtn.focus()
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
+    await expect(commentLoadBtn).toBeFocused()
 
-  // Release both clipboard and Waline: feedback updates, editor mounts, and focus stays on reader's chosen control.
-  await page.evaluate(() => {
-    (window as unknown as { __releaseClipboard?: () => void }).__releaseClipboard?.()
+    await page.keyboard.press('Enter')
+    await walineRequested
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
+    await expect(commentHost).toBeFocused()
+    await expect(commentHost).toHaveCSS('min-height', '220px')
+    const pendingBox = await commentHost.boundingBox()
+    expect(pendingBox?.height).toBeGreaterThanOrEqual(220)
+
+    releaseWaline()
+    await expect(page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()).toBeVisible({ timeout: 12000 })
   })
-  releaseWaline()
 
-  const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
-  await expect(editor).toBeVisible({ timeout: 12000 })
-  await expect(editor).not.toBeFocused()
-  await expect(anotherControl).toBeFocused()
+  test('delayed comment shortcut cancels on non-focusing click outside trigger', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
+
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
+    await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+    const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
+    await flagBtn.click()
+    await walineRequested
+
+    await page.evaluate(() => {
+      const scope = window as unknown as { __cancelFocusInCount?: number }
+      scope.__cancelFocusInCount = 0
+      document.addEventListener('focusin', () => {
+        scope.__cancelFocusInCount = (scope.__cancelFocusInCount ?? 0) + 1
+      }, { capture: true })
+    })
+
+    await page.locator('.yun-footer .copyright > span').first().click()
+    const focusInCount = await page.evaluate(
+      () => (window as unknown as { __cancelFocusInCount?: number }).__cancelFocusInCount ?? 0,
+    )
+    expect(focusInCount).toBe(0)
+
+    releaseWaline()
+    const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
+    await expect(editor).toBeVisible({ timeout: 12000 })
+    await expect(editor).not.toBeFocused()
+  })
+
+  test('delayed comment shortcut cancels on focus-only movement into comment host', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
+
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
+    await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+    const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
+    await flagBtn.click()
+    await walineRequested
+
+    await page.evaluate(() => {
+      const scope = window as unknown as { __cancelClickCount?: number }
+      scope.__cancelClickCount = 0
+      document.addEventListener('click', () => {
+        scope.__cancelClickCount = (scope.__cancelClickCount ?? 0) + 1
+      }, { capture: true })
+    })
+
+    const commentHost = page.locator('.yun-comment-host')
+    await commentHost.focus()
+    await expect(commentHost).toBeFocused()
+    await flagBtn.focus()
+    await expect(flagBtn).toBeFocused()
+    const clickCount = await page.evaluate(
+      () => (window as unknown as { __cancelClickCount?: number }).__cancelClickCount ?? 0,
+    )
+    expect(clickCount).toBe(0)
+
+    releaseWaline()
+    const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
+    await expect(editor).toBeVisible({ timeout: 12000 })
+    await expect(editor).not.toBeFocused()
+    await expect(flagBtn).toBeFocused()
+  })
+
+  test('unfocused programmatic shortcut cancels when independent focus returns to shortcut', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    await page.addInitScript(() => {
+      const OriginalIO = window.IntersectionObserver
+      window.IntersectionObserver = class extends OriginalIO {
+        observe(target: Element) {
+          if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
+            return
+          super.observe(target)
+        }
+      }
+    })
+
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
+
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
+    await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+
+    const commentHost = page.locator('.yun-comment-host')
+    const commentLoadBtn = page.locator('.yun-comment-load-btn')
+    await expect(commentLoadBtn).toBeAttached()
+    await commentLoadBtn.focus()
+    await expect(commentLoadBtn).toBeFocused()
+
+    const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
+    await flagBtn.evaluate((el) => {
+      const button = el as HTMLButtonElement
+      button.click()
+    })
+
+    await walineRequested
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
+    await expect(commentHost).toBeFocused()
+
+    // Independent .focus() back to the shortcut button must cancel the pending handoff.
+    await flagBtn.focus()
+    await expect(flagBtn).toBeFocused()
+
+    releaseWaline()
+    const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
+    await expect(editor).toBeVisible({ timeout: 12000 })
+    await expect(editor).not.toBeFocused()
+    await expect(flagBtn).toBeFocused()
+  })
+
+  test('unfocused programmatic double-click from comment placeholder keeps and hands off focus to delayed editor', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    await page.addInitScript(() => {
+      const OriginalIO = window.IntersectionObserver
+      window.IntersectionObserver = class extends OriginalIO {
+        observe(target: Element) {
+          if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
+            return
+          super.observe(target)
+        }
+      }
+    })
+
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
+
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
+    await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+
+    const commentHost = page.locator('.yun-comment-host')
+    const commentLoadBtn = page.locator('.yun-comment-load-btn')
+    await expect(commentLoadBtn).toBeAttached()
+    await commentLoadBtn.focus()
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
+    await expect(commentLoadBtn).toBeFocused()
+
+    const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
+    await flagBtn.evaluate((el) => {
+      const button = el as HTMLButtonElement
+      button.click()
+      button.click()
+    })
+
+    await walineRequested
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
+    await expect(commentHost).toBeFocused()
+
+    releaseWaline()
+    const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
+    await expect(editor).toBeVisible({ timeout: 12000 })
+    await expect(editor).toBeFocused({ timeout: 12000 })
+  })
+
+  test('shortcut cancels when independent blur and focus of comment host occur during activation dispatch', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    await page.addInitScript(() => {
+      const OriginalIO = window.IntersectionObserver
+      window.IntersectionObserver = class extends OriginalIO {
+        observe(target: Element) {
+          if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
+            return
+          super.observe(target)
+        }
+      }
+    })
+
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
+
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
+    await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+
+    const commentHost = page.locator('.yun-comment-host')
+    const commentLoadBtn = page.locator('.yun-comment-load-btn')
+    await expect(commentLoadBtn).toBeAttached()
+    await commentLoadBtn.focus()
+    await expect(commentLoadBtn).toBeFocused()
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
+
+    const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
+    await flagBtn.evaluate((el) => {
+      const scope = window as unknown as {
+        __sameDispatchListenerFired?: boolean
+        __sameDispatchHostFocusObserved?: boolean
+      }
+      scope.__sameDispatchListenerFired = false
+      scope.__sameDispatchHostFocusObserved = false
+      const host = document.querySelector('.yun-comment-host') as HTMLElement
+      window.addEventListener('yun:activate-comment', () => {
+        scope.__sameDispatchListenerFired = true
+        scope.__sameDispatchHostFocusObserved = document.activeElement === host
+        host.blur()
+        host.focus()
+      }, { once: true })
+      const button = el as HTMLButtonElement
+      button.click()
+    })
+
+    await walineRequested
+    const dispatchCheck = await page.evaluate(() => {
+      const scope = window as unknown as {
+        __sameDispatchListenerFired?: boolean
+        __sameDispatchHostFocusObserved?: boolean
+      }
+      return {
+        fired: scope.__sameDispatchListenerFired ?? false,
+        hadHostFocus: scope.__sameDispatchHostFocusObserved ?? false,
+      }
+    })
+    expect(dispatchCheck).toEqual({ fired: true, hadHostFocus: true })
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
+    await expect(commentHost).toBeFocused()
+
+    releaseWaline()
+    const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
+    await expect(editor).toBeVisible({ timeout: 12000 })
+    await expect(editor).not.toBeFocused()
+    await expect(commentHost).toBeFocused()
+  })
+
+  async function activateLazyWidgetOnce(host: ReturnType<Page['locator']>) {
+    const loadBtn = host.locator('.lazy-viewport-load-btn')
+    await expect(loadBtn).toBeAttached()
+    await loadBtn.scrollIntoViewIfNeeded()
+    await host.evaluate((el) => {
+      if (el.getAttribute('data-lazy-state') === 'idle')
+        el.querySelector<HTMLButtonElement>('.lazy-viewport-load-btn')?.click()
+    })
+  }
+
+  test('delayed lazy load preserves focus on equivalent checklist link when widget mounts', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    let releaseEnvChunk!: () => void
+    const envChunkGate = new Promise<void>((resolve) => {
+      releaseEnvChunk = resolve
+    })
+    let markEnvChunkRequested!: () => void
+    const envChunkRequested = new Promise<void>((resolve) => {
+      markEnvChunkRequested = resolve
+    })
+
+    await page.route(/\/assets\/ValaxyGuideEnvChecklist[^/]*\.js(?:\?|$)/, async (route) => {
+      markEnvChunkRequested()
+      await envChunkGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    const envHost = page.locator('[data-lazy-component="ValaxyGuideEnvChecklist"]')
+    await activateLazyWidgetOnce(envHost)
+
+    await envChunkRequested
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'loading')
+
+    const fallbackNodeLink = envHost.locator('.lazy-viewport-static a[href="https://nodejs.org/"]')
+    await fallbackNodeLink.focus()
+    await expect(fallbackNodeLink).toBeFocused()
+
+    releaseEnvChunk()
+    await expect(envHost).toHaveAttribute('data-lazy-state', 'loaded', { timeout: 12000 })
+
+    const mountedNodeLink = envHost.locator('.vg-env a[href="https://nodejs.org/"]')
+    await expect(mountedNodeLink).toBeVisible()
+    await expect(mountedNodeLink).toBeFocused()
+  })
+
+  test('focus change during pending clipboard write cancels only editor focus while still opening comments', async ({ page }) => {
+    test.skip(
+      isTutorialDraft && process.env.PLAYWRIGHT_INCLUDE_DRAFTS !== '1',
+      'Skip production SSG check while build-your-site-with-valaxy.md is marked draft: true',
+    )
+
+    await page.addInitScript(() => {
+      const OriginalIO = window.IntersectionObserver
+      window.IntersectionObserver = class extends OriginalIO {
+        observe(target: Element) {
+          if (target instanceof HTMLElement && target.classList.contains('yun-comment-host'))
+            return
+          super.observe(target)
+        }
+      }
+
+      const scope = window as unknown as {
+        __releaseClipboard?: () => void
+        __clipboardStarted?: boolean
+        __commentScrollCount?: number
+      }
+      scope.__clipboardStarted = false
+      scope.__commentScrollCount = 0
+
+      const origScrollIntoView = Element.prototype.scrollIntoView
+      Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+        if (this instanceof HTMLElement && this.classList.contains('yun-comment'))
+          scope.__commentScrollCount = (scope.__commentScrollCount ?? 0) + 1
+        return origScrollIntoView.call(this, arg)
+      }
+
+      const writeText = () => {
+        scope.__clipboardStarted = true
+        return new Promise<void>((resolve) => {
+          scope.__releaseClipboard = resolve
+        })
+      }
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      })
+    })
+
+    let releaseWaline!: () => void
+    const walineGate = new Promise<void>((resolve) => {
+      releaseWaline = resolve
+    })
+    let markWalineRequested!: () => void
+    const walineRequested = new Promise<void>((resolve) => {
+      markWalineRequested = resolve
+    })
+
+    await page.route('**/assets/YunWaline*.js', async (route) => {
+      markWalineRequested()
+      await walineGate
+      await route.continue()
+    })
+
+    await page.goto('/posts/build-your-site-with-valaxy', { waitUntil: 'domcontentloaded' })
+    await waitForHydration(page)
+
+    await scrollToLazyComponent(page, 'ValaxyGuideFirstPost')
+    await page.locator('.vg-firstpost .vg-firstpost-trigger').click()
+
+    const commentHost = page.locator('.yun-comment-host')
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'false')
+    expect(
+      await page.evaluate(() => (window as unknown as { __commentScrollCount?: number }).__commentScrollCount ?? 0),
+    ).toBe(0)
+
+    const flagBtn = page.locator('.vg-firstpost').getByRole('button', { name: '去评论区立个 Flag' })
+    await flagBtn.click()
+
+    // Move focus away while clipboard writeText is still pending.
+    await page.waitForFunction(() => Boolean((window as unknown as { __clipboardStarted?: boolean }).__clipboardStarted))
+    const anotherControl = page.locator('.vg-firstpost button, .vg-firstpost input').first()
+    await anotherControl.focus()
+    await expect(anotherControl).toBeFocused()
+
+    // Comment activation, scrolling, and Waline fetch still start immediately before clipboard resolves.
+    await walineRequested
+    await expect(commentHost).toHaveAttribute('data-comment-activated', 'true')
+    expect(
+      await page.evaluate(() => (window as unknown as { __commentScrollCount?: number }).__commentScrollCount ?? 0),
+    ).toBeGreaterThanOrEqual(1)
+
+    // Release both clipboard and Waline: feedback updates, editor mounts, and focus stays on reader's chosen control.
+    await page.evaluate(() => {
+      (window as unknown as { __releaseClipboard?: () => void }).__releaseClipboard?.()
+    })
+    releaseWaline()
+
+    const editor = page.locator('.yun-comment textarea.wl-editor, .yun-comment textarea').first()
+    await expect(editor).toBeVisible({ timeout: 12000 })
+    await expect(editor).not.toBeFocused()
+    await expect(anotherControl).toBeFocused()
+  })
 })
 
 test('printing before lazy chunks finish collapses interactive-only placeholders while keeping printable fallback content', async ({ page }) => {

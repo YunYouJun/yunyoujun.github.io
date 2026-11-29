@@ -13,7 +13,9 @@ export default defineConfig({
     { name: 'dark', use: { ...devices['Desktop Chrome'], colorScheme: 'dark' } },
   ],
   webServer: {
-    command: 'pnpm build && pnpm exec vite preview --host localhost --port 4851 --strictPort',
+    command: process.env.PLAYWRIGHT_SKIP_BUILD === '1'
+      ? 'pnpm exec vite preview --host localhost --port 4851 --strictPort'
+      : 'pnpm build && pnpm exec vite preview --host localhost --port 4851 --strictPort',
     url: 'http://localhost:4851',
     reuseExistingServer: !process.env.CI,
     timeout: 120000,
