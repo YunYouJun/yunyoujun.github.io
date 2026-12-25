@@ -21,6 +21,15 @@ export default defineThemeConfig({
     },
   },
 
+  say: {
+    enable: false,
+    api: '',
+    hitokoto: {
+      enable: false,
+      api: '',
+    },
+  },
+
   nav: [
     { text: 'menu.posts', link: '/posts/', icon: 'i-ri-article-line' },
     { text: '小云梦工坊', link: '/collections/studio/', icon: 'i-ri-film-line' },
@@ -29,7 +38,9 @@ export default defineThemeConfig({
     { text: '友情链接', link: '/links/', icon: 'i-ri-link' },
     { text: '老婆列表', link: '/girls/', icon: 'i-ri-women-line' },
     ...(!isBeianMode
-      ? [{ text: '赞助者们', link: '/sponsors/', icon: 'i-ri-heart-line' }]
+      ? [
+          { text: '赞助者们', link: '/sponsors/', icon: 'i-ri-heart-line' },
+        ]
       : []),
   ],
 
@@ -65,12 +76,14 @@ export default defineThemeConfig({
       iconColor: 'var(--yun-nav-accent-girls)',
     },
     ...(!isBeianMode
-      ? [{
-          name: '赞助者们',
-          url: '/sponsors/',
-          icon: 'i-ri-heart-line',
-          iconColor: 'var(--yun-nav-accent-sponsors)',
-        }]
+      ? [
+          {
+            name: '赞助者们',
+            url: '/sponsors/',
+            icon: 'i-ri-heart-line',
+            iconColor: 'var(--yun-nav-accent-sponsors)',
+          },
+        ]
       : []),
   ],
 

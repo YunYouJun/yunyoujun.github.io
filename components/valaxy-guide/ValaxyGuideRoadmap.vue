@@ -74,14 +74,54 @@ const steps: RoadmapStep[] = [
 ]
 
 const burstParticles = [
-  { dx: '-52px', dy: '-20px', delay: '0ms', color: 'var(--va-c-primary)' },
-  { dx: '-28px', dy: '-28px', delay: '40ms', color: 'var(--va-c-green-1)' },
-  { dx: '-10px', dy: '-24px', delay: '80ms', color: 'var(--va-c-yellow-1)' },
-  { dx: '8px', dy: '-28px', delay: '20ms', color: 'var(--va-c-primary)' },
-  { dx: '26px', dy: '-22px', delay: '70ms', color: 'var(--va-c-green-1)' },
-  { dx: '48px', dy: '-26px', delay: '50ms', color: 'var(--va-c-link)' },
-  { dx: '-38px', dy: '-14px', delay: '110ms', color: 'var(--va-c-yellow-1)' },
-  { dx: '38px', dy: '-15px', delay: '95ms', color: 'var(--va-c-primary)' },
+  {
+    dx: '-52px',
+    dy: '-20px',
+    delay: '0ms',
+    color: 'var(--va-c-primary)',
+  },
+  {
+    dx: '-28px',
+    dy: '-28px',
+    delay: '40ms',
+    color: 'var(--va-c-green-1)',
+  },
+  {
+    dx: '-10px',
+    dy: '-24px',
+    delay: '80ms',
+    color: 'var(--va-c-yellow-1)',
+  },
+  {
+    dx: '8px',
+    dy: '-28px',
+    delay: '20ms',
+    color: 'var(--va-c-primary)',
+  },
+  {
+    dx: '26px',
+    dy: '-22px',
+    delay: '70ms',
+    color: 'var(--va-c-green-1)',
+  },
+  {
+    dx: '48px',
+    dy: '-26px',
+    delay: '50ms',
+    color: 'var(--va-c-link)',
+  },
+  {
+    dx: '-38px',
+    dy: '-14px',
+    delay: '110ms',
+    color: 'var(--va-c-yellow-1)',
+  },
+  {
+    dx: '38px',
+    dy: '-15px',
+    delay: '95ms',
+    color: 'var(--va-c-primary)',
+  },
 ] as const
 
 const { state, siteUrl, toggleStepCompleted } = useGuideSite()
@@ -165,7 +205,9 @@ function jumpToAnchor() {
     return
 
   target.scrollIntoView({
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    behavior: prefersReducedMotion()
+      ? 'auto'
+      : 'smooth',
     block: 'start',
   })
 

@@ -27,7 +27,9 @@ function sponsorClassName(order: number) {
     default:
       break
   }
-  return className ? `${className}-sponsor` : ''
+  return className
+    ? `${className}-sponsor`
+    : ''
 }
 </script>
 

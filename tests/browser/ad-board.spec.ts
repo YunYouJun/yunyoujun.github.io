@@ -35,7 +35,9 @@ test('ad board renders compact promotion cards with icons and navigates to cook 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await page.evaluate(() => {
-    const aside = [...document.querySelectorAll('aside[aria-label="小云广告之家"]')]
+    const aside = [
+      ...document.querySelectorAll('aside[aria-label="小云广告之家"]'),
+    ]
       .find(el => (el as HTMLElement).offsetParent !== null)
     const cardEl = aside?.closest('.yun-card')
     if (cardEl) {
@@ -45,7 +47,9 @@ test('ad board renders compact promotion cards with icons and navigates to cook 
   })
 
   const card = page.locator('.yun-card:has(aside[aria-label="小云广告之家"]):visible')
-  await card.screenshot({ path: test.info().outputPath('ad-board.png') })
+  await card.screenshot({
+    path: test.info().outputPath('ad-board.png'),
+  })
 
   await cookLink.scrollIntoViewIfNeeded()
   await cookLink.click()

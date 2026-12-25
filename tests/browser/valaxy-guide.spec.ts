@@ -33,13 +33,23 @@ test.beforeEach(async ({ page }) => {
     if (url.includes('/api/comment') && url.includes('type=count')) {
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [0] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [0],
+        }),
       })
     }
     if (url.includes('/api/article')) {
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [{ time: 0 }] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [
+            { time: 0 },
+          ],
+        }),
       })
     }
     return route.fulfill({
@@ -47,13 +57,26 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify({
         errno: 0,
         errmsg: '',
-        data: { data: [], count: 0, totalPages: 1, page: 1, pageSize: 10 },
+        data: {
+          data: [],
+          count: 0,
+          totalPages: 1,
+          page: 1,
+          pageSize: 10,
+        },
       }),
     })
   })
   await page.route('https://unpkg.com/**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ name: 'emoji', folder: '', icon: 'smile', prefix: '', type: 'png', items: [] }),
+    body: JSON.stringify({
+      name: 'emoji',
+      folder: '',
+      icon: 'smile',
+      prefix: '',
+      type: 'png',
+      items: [],
+    }),
   }))
   await page.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.route('https://analytics.google.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
@@ -80,7 +103,11 @@ test('tutorial guide components render and work end-to-end without console error
       commentCountRequests += 1
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [7] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [7],
+        }),
       })
     }
     return route.fallback()
@@ -149,7 +176,10 @@ test('tutorial guide components render and work end-to-end without console error
   const toggledCoverBg = initialDark ? lightCoverBg : darkCoverBg
 
   await expect(pageCover).toHaveCSS('background-color', initialCoverBg)
-  await pageCover.screenshot({ path: testInfo.outputPath(`cover-page-${initialDark ? 'dark' : 'light'}.png`), animations: 'disabled' })
+  await pageCover.screenshot({
+    path: testInfo.outputPath(`cover-page-${initialDark ? 'dark' : 'light'}.png`),
+    animations: 'disabled',
+  })
 
   const orbitBtn = pageCover.locator('.vg-cover-orbit-btn')
   const orbitHit = pageCover.locator('.vg-cover-orbit-hit')
@@ -170,7 +200,10 @@ test('tutorial guide components render and work end-to-end without console error
   await themeBtn.click()
   await expect(page.locator('html')).toHaveClass(initialDark ? /^(?!.*\bdark\b).*$/ : /\bdark\b/)
   await expect(pageCover).toHaveCSS('background-color', toggledCoverBg)
-  await pageCover.screenshot({ path: testInfo.outputPath(`cover-page-${initialDark ? 'light' : 'dark'}.png`), animations: 'disabled' })
+  await pageCover.screenshot({
+    path: testInfo.outputPath(`cover-page-${initialDark ? 'light' : 'dark'}.png`),
+    animations: 'disabled',
+  })
 
   // Restore initial theme so downstream contrast assertions test the project's native color scheme
   await themeBtn.click()
@@ -198,9 +231,15 @@ test('tutorial guide components render and work end-to-end without console error
       const outline = document.querySelector('.yun-local-outline-nav')
       const topBtn = document.querySelector('.back-to-top')
       return {
-        navBefore: nav ? getComputedStyle(nav, '::before').backdropFilter : null,
-        outline: outline ? getComputedStyle(outline).backdropFilter : null,
-        backToTopBefore: topBtn ? getComputedStyle(topBtn, '::before').backdropFilter : null,
+        navBefore: nav
+          ? getComputedStyle(nav, '::before').backdropFilter
+          : null,
+        outline: outline
+          ? getComputedStyle(outline).backdropFilter
+          : null,
+        backToTopBefore: topBtn
+          ? getComputedStyle(topBtn, '::before').backdropFilter
+          : null,
       }
     })
     expect(mobileFilters.navBefore).toBe('none')
@@ -211,7 +250,17 @@ test('tutorial guide components render and work end-to-end without console error
   }
 
   // 0a. Inline tech-stack links render leading icons with valid links and non-img elements
-  const inlineTechLabels = ['React', 'Vue', 'Svelte', 'Solid', 'Hexo', 'hexo-theme-yun', 'GitHub Pages', 'Travis CI', 'Valaxy']
+  const inlineTechLabels = [
+    'React',
+    'Vue',
+    'Svelte',
+    'Solid',
+    'Hexo',
+    'hexo-theme-yun',
+    'GitHub Pages',
+    'Travis CI',
+    'Valaxy',
+  ]
   for (const label of inlineTechLabels) {
     const link = page.locator('.markdown-body a', { hasText: label }).first()
     await expect(link).toBeVisible()
@@ -287,7 +336,12 @@ test('tutorial guide components render and work end-to-end without console error
   await expect(roadmap).toContainText('1/5 已完成')
 
   // Complete remaining steps 1..4 to trigger 5/5 milestone celebration
-  for (const tabLabel of ['第 1 步：准备环境', '第 2 步：一条命令建站', '第 3 步：基础配置', '第 4 步：开始写作']) {
+  for (const tabLabel of [
+    '第 1 步：准备环境',
+    '第 2 步：一条命令建站',
+    '第 3 步：基础配置',
+    '第 4 步：开始写作',
+  ]) {
     await roadmap.getByRole('tab', { name: tabLabel }).click()
     await roadmap.getByRole('button', { name: '我做完了' }).click()
   }
@@ -447,7 +501,9 @@ test('tutorial guide components render and work end-to-end without console error
     const el = document.querySelector('.vg-mcp-squiggle')
     return {
       isDark,
-      color: el ? window.getComputedStyle(el).color : '',
+      color: el
+        ? window.getComputedStyle(el).color
+        : '',
     }
   })
   expect(expectedSquiggleColor.color).toBe(
@@ -502,7 +558,11 @@ test('tutorial guide components render and work end-to-end without console error
     'href',
     'https://github.com/YunYouJun/valaxy/issues',
   )
-  for (const btnLink of [roadmap.locator('.vg-roadmap-jump'), discussionsLink, issuesLink]) {
+  for (const btnLink of [
+    roadmap.locator('.vg-roadmap-jump'),
+    discussionsLink,
+    issuesLink,
+  ]) {
     await expect(btnLink).toHaveCSS('border-bottom-width', '1px')
     await expect(btnLink).toHaveCSS('border-bottom-style', 'solid')
   }
@@ -574,7 +634,10 @@ test('homepage post card renders adaptive ValaxyGuideCover without blocking navi
   await expect(cardCover).toHaveClass(/\bis-orbiting\b/)
   await expect(page).toHaveURL(/\/$/)
 
-  await card.screenshot({ path: testInfo.outputPath(`cover-card-${isDark ? 'dark' : 'light'}.png`), animations: 'disabled' })
+  await card.screenshot({
+    path: testInfo.outputPath(`cover-card-${isDark ? 'dark' : 'light'}.png`),
+    animations: 'disabled',
+  })
 
   await card.locator('.post-title-link').click()
   await expect(page).toHaveURL(/\/posts\/build-your-site-with-valaxy\/?$/)
@@ -598,7 +661,12 @@ test('cover keeps animations disabled under prefers-reduced-motion after activat
   await expect(pageCover).toHaveClass(/\bis-orbiting\b/)
 
   const animationNames = await pageCover.evaluate((el) => {
-    const selectors = ['.vg-cover-emblem-pulse', '.vg-cover-comet', '.vg-cover-tracer--a', '.vg-cover-tracer--b']
+    const selectors = [
+      '.vg-cover-emblem-pulse',
+      '.vg-cover-comet',
+      '.vg-cover-tracer--a',
+      '.vg-cover-tracer--b',
+    ]
     return selectors.map(selector => getComputedStyle(el.querySelector(selector)!).animationName)
   })
   expect(animationNames).toEqual(['none', 'none', 'none', 'none'])
@@ -620,7 +688,12 @@ test('cover pauses orbiting animations when scrolled offscreen', async ({ page }
   await expect(pageCover).toHaveClass(/\bis-orbiting\b/)
   await expect(pageCover).toHaveClass(/\bis-playing\b/)
 
-  const selectors = ['.vg-cover-emblem-pulse', '.vg-cover-comet', '.vg-cover-tracer--a', '.vg-cover-tracer--b']
+  const selectors = [
+    '.vg-cover-emblem-pulse',
+    '.vg-cover-comet',
+    '.vg-cover-tracer--a',
+    '.vg-cover-tracer--b',
+  ]
   const playingMetrics = await pageCover.evaluate((el, selList) => {
     return selList.map((selector) => {
       const style = getComputedStyle(el.querySelector(selector)!)
@@ -636,7 +709,12 @@ test('cover pauses orbiting animations when scrolled offscreen', async ({ page }
     expect.stringMatching(/^vg-cover-dash-a/),
     expect.stringMatching(/^vg-cover-dash-b/),
   ])
-  expect(playingMetrics.map(item => item.state)).toEqual(['running', 'running', 'running', 'running'])
+  expect(playingMetrics.map(item => item.state)).toEqual([
+    'running',
+    'running',
+    'running',
+    'running',
+  ])
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(pageCover).toHaveClass(/\bis-orbiting\b/)

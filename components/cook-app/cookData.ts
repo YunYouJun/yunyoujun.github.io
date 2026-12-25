@@ -53,18 +53,78 @@ export interface CookRecipeMatch {
 }
 
 export const COOK_INGREDIENTS: CookIngredient[] = [
-  { id: 'tomato', name: '番茄', emoji: '🍅', category: 'veg' },
-  { id: 'egg', name: '鸡蛋', emoji: '🥚', category: 'protein' },
-  { id: 'potato', name: '土豆', emoji: '🥔', category: 'veg' },
-  { id: 'greens', name: '小青菜', emoji: '🥬', category: 'veg' },
-  { id: 'mushroom', name: '香菇', emoji: '🍄', category: 'veg' },
-  { id: 'pork', name: '五花肉', emoji: '🥩', category: 'protein' },
-  { id: 'chicken', name: '鸡翅', emoji: '🍗', category: 'protein' },
-  { id: 'shrimp', name: '鲜虾仁', emoji: '🦐', category: 'protein' },
-  { id: 'cucumber', name: '黄瓜', emoji: '🥒', category: 'veg' },
-  { id: 'corn', name: '玉米', emoji: '🌽', category: 'veg' },
-  { id: 'rice', name: '米饭', emoji: '🍚', category: 'staple' },
-  { id: 'noodle', name: '挂面', emoji: '🍜', category: 'staple' },
+  {
+    id: 'tomato',
+    name: '番茄',
+    emoji: '🍅',
+    category: 'veg',
+  },
+  {
+    id: 'egg',
+    name: '鸡蛋',
+    emoji: '🥚',
+    category: 'protein',
+  },
+  {
+    id: 'potato',
+    name: '土豆',
+    emoji: '🥔',
+    category: 'veg',
+  },
+  {
+    id: 'greens',
+    name: '小青菜',
+    emoji: '🥬',
+    category: 'veg',
+  },
+  {
+    id: 'mushroom',
+    name: '香菇',
+    emoji: '🍄',
+    category: 'veg',
+  },
+  {
+    id: 'pork',
+    name: '五花肉',
+    emoji: '🥩',
+    category: 'protein',
+  },
+  {
+    id: 'chicken',
+    name: '鸡翅',
+    emoji: '🍗',
+    category: 'protein',
+  },
+  {
+    id: 'shrimp',
+    name: '鲜虾仁',
+    emoji: '🦐',
+    category: 'protein',
+  },
+  {
+    id: 'cucumber',
+    name: '黄瓜',
+    emoji: '🥒',
+    category: 'veg',
+  },
+  {
+    id: 'corn',
+    name: '玉米',
+    emoji: '🌽',
+    category: 'veg',
+  },
+  {
+    id: 'rice',
+    name: '米饭',
+    emoji: '🍚',
+    category: 'staple',
+  },
+  {
+    id: 'noodle',
+    name: '挂面',
+    emoji: '🍜',
+    category: 'staple',
+  },
 ]
 
 export const COOK_TOOLS: CookTool[] = [
@@ -329,12 +389,37 @@ export const COOK_DEFAULT_LEARNED_CANDIDATES = [
 ] as const
 
 export const COOK_VIDEO_CHAPTERS: CookChapter[] = [
-  { seconds: 0, title: '从「隔离食用手册」到 620 万次请求', sectionId: 'cook-origin', sectionLabel: '缘起' },
-  { seconds: 31, title: '去掉「隔离」与「云食册」的命名来历', sectionId: 'cook-origin', sectionLabel: '改名' },
-  { seconds: 45, title: '点选食材 / 说句话找菜、887 道本地菜谱与横向滑卡随机抽签', sectionId: 'cook-playground', sectionLabel: '试玩' },
-  { seconds: 60, title: '冰箱离线扫包装算保质期（AI 拍照入库与帮找菜正在大模型备案审批中）', sectionId: 'cook-fridge', sectionLabel: '冰箱' },
+  {
+    seconds: 0,
+    title: '从「隔离食用手册」到 620 万次请求',
+    sectionId: 'cook-origin',
+    sectionLabel: '缘起',
+  },
+  {
+    seconds: 31,
+    title: '去掉「隔离」与「云食册」的命名来历',
+    sectionId: 'cook-origin',
+    sectionLabel: '改名',
+  },
+  {
+    seconds: 45,
+    title: '点选食材 / 说句话找菜、887 道本地菜谱与横向滑卡随机抽签',
+    sectionId: 'cook-playground',
+    sectionLabel: '试玩',
+  },
+  {
+    seconds: 60,
+    title: '冰箱离线扫包装算保质期（AI 拍照入库与帮找菜正在大模型备案审批中）',
+    sectionId: 'cook-fridge',
+    sectionLabel: '冰箱',
+  },
   { seconds: 73, title: 'iPad 分栏厨房工作台、折叠屏适配与 iCloud 云同步' },
-  { seconds: 86, title: '不设打卡与排行榜：用「今天学会了」解锁 3D 软陶小菜徽章', sectionId: 'cook-learned', sectionLabel: '记录' },
+  {
+    seconds: 86,
+    title: '不设打卡与排行榜：用「今天学会了」解锁 3D 软陶小菜徽章',
+    sectionId: 'cook-learned',
+    sectionLabel: '记录',
+  },
   { seconds: 111, title: '四年之后的一顿热乎饭 & 开源与内测入口' },
   { seconds: 136, title: '片尾彩蛋' },
 ]
@@ -425,8 +510,11 @@ export function matchRecipes(
   }
 
   matches.sort((a, b) => {
-    if (a.exact !== b.exact)
-      return a.exact ? -1 : 1
+    if (a.exact !== b.exact) {
+      return a.exact
+        ? -1
+        : 1
+    }
     if (a.matchedIds.length !== b.matchedIds.length)
       return b.matchedIds.length - a.matchedIds.length
     if (a.missingIds.length !== b.missingIds.length)

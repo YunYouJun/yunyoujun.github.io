@@ -16,13 +16,23 @@ test.beforeEach(async ({ page }) => {
     if (url.includes('/api/comment') && url.includes('type=count')) {
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [0] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [0],
+        }),
       })
     }
     if (url.includes('/api/article')) {
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [{ time: 0 }] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [
+            { time: 0 },
+          ],
+        }),
       })
     }
     return route.fulfill({
@@ -30,13 +40,26 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify({
         errno: 0,
         errmsg: '',
-        data: { data: [], count: 0, totalPages: 1, page: 1, pageSize: 10 },
+        data: {
+          data: [],
+          count: 0,
+          totalPages: 1,
+          page: 1,
+          pageSize: 10,
+        },
       }),
     })
   })
   await page.route('https://unpkg.com/**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ name: 'emoji', folder: '', icon: 'smile', prefix: '', type: 'png', items: [] }),
+    body: JSON.stringify({
+      name: 'emoji',
+      folder: '',
+      icon: 'smile',
+      prefix: '',
+      type: 'png',
+      items: [],
+    }),
   }))
   await page.route('https://www.clarity.ms/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.route('https://scripts.clarity.ms/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
@@ -63,7 +86,10 @@ test('column links to article, discloses AI, and loads video only on keyboard ac
   await expect(page.locator('.studio-video iframe')).toHaveCount(0)
   expect(playerRequests).toBe(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: test.info().outputPath('studio.png'), fullPage: true })
+  await page.screenshot({
+    path: test.info().outputPath('studio.png'),
+    fullPage: true,
+  })
 
   const episodes = page.locator('.studio-episode')
   await expect(episodes).toHaveCount(2)
@@ -87,7 +113,10 @@ test('column links to article, discloses AI, and loads video only on keyboard ac
     await disclosure.locator('button').hover()
     await expect(tooltip).toContainText('本文由 AI 根据作者已发布')
     await expect(tooltip).toBeVisible()
-    await page.screenshot({ path: test.info().outputPath('ai-tooltip.png'), animations: 'disabled' })
+    await page.screenshot({
+      path: test.info().outputPath('ai-tooltip.png'),
+      animations: 'disabled',
+    })
     await page.keyboard.press('Escape')
     await expect(tooltip).toHaveCount(0)
     await page.mouse.move(0, 0)
@@ -120,7 +149,10 @@ test('column links to article, discloses AI, and loads video only on keyboard ac
   await expect(page.locator('.studio-video iframe')).toHaveAttribute('src', /bvid=BV11RY26oEs6.*autoplay=0/)
   await expect.poll(() => playerRequests).toBe(1)
   await expect(page.getByRole('link', { name: '在 B 站观看' })).toHaveAttribute('href', 'https://www.bilibili.com/video/BV11RY26oEs6')
-  await page.screenshot({ path: test.info().outputPath('article.png'), fullPage: true })
+  await page.screenshot({
+    path: test.info().outputPath('article.png'),
+    fullPage: true,
+  })
   await page.getByRole('link', { name: '小云梦工坊视频专栏' }).click()
   await expect(page).toHaveURL(/\/collections\/studio\/?$/)
   await waitForHydration(page)
@@ -221,7 +253,10 @@ test('mobile collection drawer supports keyboard control without shifting its tr
   await expect(directory.getByRole('link', { name: '云食册 · 从「隔离食用手册」到原生 iOS App' })).toBeVisible()
   await expect(directory.getByRole('link', { name: '第 01 期 · 用 AI 复活七年前的 ak-ui' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: test.info().outputPath('collection-directory.png'), animations: 'disabled' })
+  await page.screenshot({
+    path: test.info().outputPath('collection-directory.png'),
+    animations: 'disabled',
+  })
 })
 
 test('ak-ui surfaces switch palettes with readable text and stay local to the project', async ({ page }) => {
@@ -253,12 +288,17 @@ test('ak-ui surfaces switch palettes with readable text and stay local to the pr
     function luminance(color: string) {
       const values = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map((channel) => {
         const value = channel / 255
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        return value <= 0.04045
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4
       })
       return values[0] * 0.2126 + values[1] * 0.7152 + values[2] * 0.0722
     }
     function contrast(a: string, b: string) {
-      const values = [luminance(a), luminance(b)].sort((x, y) => x - y)
+      const values = [
+        luminance(a),
+        luminance(b),
+      ].sort((x, y) => x - y)
       return (values[1] + 0.05) / (values[0] + 0.05)
     }
     for (const foreground of [colors.text, colors.muted, colors.link])
@@ -267,7 +307,10 @@ test('ak-ui surfaces switch palettes with readable text and stay local to the pr
     expect(colors.rootAccent).toBe('')
     surfaces.push(colors.surface)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await card.screenshot({ path: test.info().outputPath(`ak-ui-${dark ? 'dark' : 'light'}.png`), animations: 'disabled' })
+    await card.screenshot({
+      path: test.info().outputPath(`ak-ui-${dark ? 'dark' : 'light'}.png`),
+      animations: 'disabled',
+    })
   }
   expect(surfaces[0]).not.toBe(surfaces[1])
 })

@@ -15,3 +15,10 @@ declare interface Window {
 }
 
 declare module 'valaxy-addon-*'
+
+declare module 'unplugin-vue-components' {
+  export interface ComponentResolver {
+    type: 'component' | 'directive'
+    resolve: (name: string) => any
+  }
+}

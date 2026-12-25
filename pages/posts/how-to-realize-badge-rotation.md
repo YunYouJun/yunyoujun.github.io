@@ -224,7 +224,9 @@ function step(timestamp) {
 ```typescript
 // 一些乱七八糟的取余处理（因为会大于 180 嘛）
 const remainder = getRotation() % 180
-const positiveRemainder = remainder < 0 ? remainder + 180 : remainder
+const positiveRemainder = remainder < 0
+  ? remainder + 180
+  : remainder
 
 if (positiveRemainder >= 90 && positiveRemainder < 180) {
   speed -= gravity
@@ -394,7 +396,9 @@ game.run(options, () => {
 const tapSpeed = 0.3
 if (Math.abs(deltaX) < 5 && deltaTime < 200) {
   const pageWidth = document.documentElement.clientWidth
-  speed = this.prePos.x > pageWidth / 2 ? -tapSpeed : tapSpeed
+  speed = this.prePos.x > pageWidth / 2
+    ? -tapSpeed
+    : tapSpeed
 }
 ```
 

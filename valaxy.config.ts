@@ -66,6 +66,8 @@ export default defineValaxyConfig<UserThemeConfig> ({
   ],
 
   vue: {
-    isCustomElement: [(tag: string) => ['meting-js'].includes(tag)],
+    isCustomElement: [
+      (tag: string) => ['meting-js'].includes(tag),
+    ],
   },
 })

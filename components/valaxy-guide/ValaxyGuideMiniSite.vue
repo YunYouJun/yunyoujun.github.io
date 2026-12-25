@@ -22,7 +22,16 @@ const props = withDefaults(defineProps<{
 
 const { state, primaryRgb } = useGuideSite()
 
-const charSizePattern = [1.02, 0.88, 0.94, 1.0, 0.9, 0.96, 0.88, 0.94]
+const charSizePattern = [
+  1.02,
+  0.88,
+  0.94,
+  1.0,
+  0.9,
+  0.96,
+  0.88,
+  0.94,
+]
 
 const displayUrl = computed(() => props.urlOverride || 'http://localhost:4859/')
 const brokenAssetUrl = computed(() => {

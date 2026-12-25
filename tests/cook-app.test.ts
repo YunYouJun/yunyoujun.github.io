@@ -32,7 +32,10 @@ test('cook-app curated dataset has valid references and coverage', () => {
       assert.ok(INGREDIENT_MAP[ingId], `Unknown ingredient ${ingId} in ${recipe.id}`)
   }
 
-  for (const item of [...COOK_FRIDGE_DEFAULTS, ...COOK_SCAN_PRESETS]) {
+  for (const item of [
+    ...COOK_FRIDGE_DEFAULTS,
+    ...COOK_SCAN_PRESETS,
+  ]) {
     if (item.ingredientId)
       assert.ok(INGREDIENT_MAP[item.ingredientId], `Unknown fridge ingredient ${item.ingredientId}`)
   }

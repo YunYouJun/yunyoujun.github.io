@@ -6,7 +6,12 @@ test.beforeEach(async ({ page }) => {
 
 test('homepage hero navigation and social icons reflect harmonized theme styling', async ({ page, isMobile }, testInfo) => {
   const errors: string[] = []
+  const hitokotoRequests: string[] = []
   page.on('pageerror', error => errors.push(error.message))
+  page.on('request', (request) => {
+    if (request.url().includes('hitokoto.cn'))
+      hitokotoRequests.push(request.url())
+  })
 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(2500)
@@ -16,6 +21,7 @@ test('homepage hero navigation and social icons reflect harmonized theme styling
 
   const prologueContent = page.locator('.yun-home-prologue-content.is-intro-complete')
   await expect(prologueContent).toBeVisible()
+  await expect(page.locator('.say')).toHaveCount(0)
 
   const info = prologueContent.locator('.yun-square-container .info')
   await expect(info).toBeVisible()
@@ -73,7 +79,10 @@ test('homepage hero navigation and social icons reflect harmonized theme styling
   expect(goDownRadius).toBeGreaterThanOrEqual(20)
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: testInfo.outputPath('prologue-hero.png'), animations: 'disabled' })
+  await page.screenshot({
+    path: testInfo.outputPath('prologue-hero.png'),
+    animations: 'disabled',
+  })
 
   const firstCard = page.locator('.yun-post-list :is(.post-card-wrapper, .collection-card)').first()
   await expect(firstCard).toBeVisible()
@@ -110,15 +119,22 @@ test('homepage hero navigation and social icons reflect harmonized theme styling
 
   await firstCard.scrollIntoViewIfNeeded()
   await page.waitForTimeout(200)
-  await page.screenshot({ path: testInfo.outputPath('home-feed.png'), animations: 'disabled' })
+  await page.screenshot({
+    path: testInfo.outputPath('home-feed.png'),
+    animations: 'disabled',
+  })
 
   const pagination = page.locator('nav.pagination')
   await expect(pagination).toBeVisible()
   await pagination.scrollIntoViewIfNeeded()
   await expect(backToTop).toBeVisible()
   await page.waitForTimeout(200)
-  await page.screenshot({ path: testInfo.outputPath('home-pagination.png'), animations: 'disabled' })
+  await page.screenshot({
+    path: testInfo.outputPath('home-pagination.png'),
+    animations: 'disabled',
+  })
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(hitokotoRequests).toEqual([])
   expect(errors).toEqual([])
 })

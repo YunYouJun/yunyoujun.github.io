@@ -52,7 +52,9 @@ test('CMS onboarding only links to declared collections', async () => {
   const manifest = await readManifest()
   const collectionIds = new Set(manifest.collections.map(collection => collection.id))
   const linkedCollectionIds = manifest.onboarding?.steps
-    .flatMap(step => step.collectionId ? [step.collectionId] : []) ?? []
+    .flatMap(step => step.collectionId
+      ? [step.collectionId]
+      : []) ?? []
 
   for (const collectionId of linkedCollectionIds)
     assert.equal(collectionIds.has(collectionId), true, `Unknown collection: ${collectionId}`)

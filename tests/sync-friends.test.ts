@@ -17,7 +17,9 @@ const friend = {
 test('writes normalized remote friends as a generated TypeScript module', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'friends-sync-'))
   const outputFile = join(directory, 'friends.generated.ts')
-  const fetchImpl = async () => Response.json([{ ...friend, category: 'friend' }])
+  const fetchImpl = async () => Response.json([
+    { ...friend, category: 'friend' },
+  ])
 
   const result = await syncFriends({ fetchImpl, outputFile })
   const generated = await readFile(outputFile, 'utf8')

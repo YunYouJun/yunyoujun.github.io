@@ -53,7 +53,9 @@ export async function syncFriends(options: SyncFriendsOptions = {}) {
     return { count: links.length, source: 'remote' as const }
   }
   catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = error instanceof Error
+      ? error.message
+      : String(error)
     await writeFriendsModule(outputFile, [])
     logger.warn(`[friends] Remote sync failed, using runtime fallback: ${reason}`)
     return { count: 0, source: 'fallback' as const }

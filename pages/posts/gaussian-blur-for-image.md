@@ -312,7 +312,9 @@ export class Blur {
 
     let sum = 0
     const sigma = 0.3 * (radius - 1) + 0.8
-    const step = radius < 3 ? 1 : 2
+    const step = radius < 3
+      ? 1
+      : 2
 
     // 跳着计算出高斯权重（所以总和不一样）
     for (let y = -radius; y <= radius; y += step) {

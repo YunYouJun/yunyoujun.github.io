@@ -69,7 +69,10 @@ watch(() => state.siteTitle, () => pulseZone('title', 'site.config.ts'))
 watch(() => state.authorName, () => pulseZone('author', 'site.config.ts'))
 watch(() => state.primaryColor, () => pulseZone('theme', 'valaxy.config.ts'))
 watch(
-  [() => state.bannerEnabled, () => state.bannerTitle],
+  [
+    () => state.bannerEnabled,
+    () => state.bannerTitle,
+  ],
   ([enabled]) => {
     if (enabled)
       bannerReplayKey.value += 1
@@ -87,7 +90,11 @@ function bindPopover(key: PopoverKey) {
   return {
     'open': openPopover.value === key,
     'onUpdate:open': (next: boolean) => {
-      openPopover.value = next ? key : (openPopover.value === key ? null : openPopover.value)
+      openPopover.value = next
+        ? key
+        : (openPopover.value === key
+            ? null
+            : openPopover.value)
     },
   }
 }
@@ -95,9 +102,13 @@ function bindPopover(key: PopoverKey) {
 function handleTabKeydown(event: KeyboardEvent) {
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault()
-    activeTab.value = activeTab.value === 'site' ? 'theme' : 'site'
+    activeTab.value = activeTab.value === 'site'
+      ? 'theme'
+      : 'site'
     openPopover.value = null
-    const nextEl = tabEls.value[activeTab.value === 'site' ? 0 : 1]
+    const nextEl = tabEls.value[activeTab.value === 'site'
+      ? 0
+      : 1]
     nextEl?.focus()
   }
 }
@@ -110,7 +121,9 @@ function replayBanner() {
 }
 
 function inputWidth(text: string, minChars = 6): string {
-  const visualLen = Array.from(text).reduce((acc, ch) => acc + (/[\u4E00-\u9FFF]/.test(ch) ? 2 : 1), 0)
+  const visualLen = Array.from(text).reduce((acc, ch) => acc + (/[\u4E00-\u9FFF]/.test(ch)
+    ? 2
+    : 1), 0)
   return `${Math.max(visualLen + 2, minChars)}ch`
 }
 </script>

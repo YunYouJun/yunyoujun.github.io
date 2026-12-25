@@ -12,13 +12,23 @@ interface CliOption {
 }
 
 const typeOptions: CliOption[] = [
-  { id: 'blog', label: 'Blog', hint: 'For Most Users', recommended: true },
+  {
+    id: 'blog',
+    label: 'Blog',
+    hint: 'For Most Users',
+    recommended: true,
+  },
   { id: 'theme', label: 'Theme', hint: 'For Theme Developers' },
   { id: 'addon', label: 'Addon', hint: 'For Addon Developers' },
 ]
 
 const themeOptions: CliOption[] = [
-  { id: 'yun', label: 'Yun', hint: 'A light & clean theme (default)', recommended: true },
+  {
+    id: 'yun',
+    label: 'Yun',
+    hint: 'A light & clean theme (default)',
+    recommended: true,
+  },
   { id: 'press', label: 'Press', hint: 'A document-oriented theme' },
   { id: 'custom', label: 'Custom', hint: 'Enter a custom theme name' },
 ]

@@ -6,7 +6,14 @@ import { studioVideos } from '../config/studio.ts'
 import { getAiDisclosure } from '../utils/ai.ts'
 
 test('AI disclosure never invents author review or labels unmarked posts', () => {
-  for (const value of [undefined, null, false, 'generated', {}, { mode: 'unknown' }])
+  for (const value of [
+    undefined,
+    null,
+    false,
+    'generated',
+    {},
+    { mode: 'unknown' },
+  ])
     assert.equal(getAiDisclosure(value), null)
   assert.equal(getAiDisclosure({ mode: 'generated', reviewed: false }), 'AI 生成')
   assert.equal(getAiDisclosure({ mode: 'generated', reviewed: 'true' }), 'AI 生成')
