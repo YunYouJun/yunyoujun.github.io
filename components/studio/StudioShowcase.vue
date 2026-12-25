@@ -7,7 +7,11 @@ import StudioEpisodeCard from './StudioEpisodeCard.vue'
 const { collection } = useCollection()
 const episodes = computed(() => (collection.value?.items || []).flatMap((item) => {
   const video = item.link && studioVideos[item.link]
-  return video ? [{ ...video, article: item.link! }] : []
+  return video
+    ? [
+        { ...video, article: item.link! },
+      ]
+    : []
 }))
 </script>
 

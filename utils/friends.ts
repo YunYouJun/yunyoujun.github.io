@@ -49,7 +49,13 @@ export function normalizeFriends(value: unknown): FriendLink[] {
       return []
 
     const link = item as Record<string, unknown>
-    const requiredFields = ['avatar', 'name', 'url', 'color', 'desc'] as const
+    const requiredFields = [
+      'avatar',
+      'name',
+      'url',
+      'color',
+      'desc',
+    ] as const
 
     if (requiredFields.some(field => typeof link[field] !== 'string'))
       return []
@@ -204,7 +210,10 @@ export function applyFriendOverrides(
   links: FriendLink[],
   overrides: Record<string, Partial<FriendLink>>,
 ) {
-  return links.map(link => ({ ...link, ...overrides[link.url] }))
+  return links.map(link => ({
+    ...link,
+    ...overrides[link.url],
+  }))
 }
 
 export function friendUrlKey(value: string) {
@@ -223,7 +232,10 @@ export function splitFriendsByHiddenLinks(
   hiddenLinks: FriendLink[],
 ) {
   const currentByUrl = new Map(
-    links.map(link => [friendUrlKey(link.url), link]),
+    links.map(link => [
+      friendUrlKey(link.url),
+      link,
+    ]),
   )
   const hiddenUrls = new Set(
     hiddenLinks.map(link => friendUrlKey(link.url)),

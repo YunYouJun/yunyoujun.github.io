@@ -446,7 +446,13 @@ function focusCommentEditorWhenReady(
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['disabled', 'hidden', 'inert', 'style', 'class'],
+    attributeFilter: [
+      'disabled',
+      'hidden',
+      'inert',
+      'style',
+      'class',
+    ],
   })
 
   return () => observer.disconnect()
@@ -455,8 +461,12 @@ function focusCommentEditorWhenReady(
 function checkInToComments(event?: Event) {
   clearCommentFocusWait()
 
-  const initialActiveEl = typeof document !== 'undefined' ? document.activeElement : null
-  const triggerEl = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  const initialActiveEl = typeof document !== 'undefined'
+    ? document.activeElement
+    : null
+  const triggerEl = event?.currentTarget instanceof HTMLElement
+    ? event.currentTarget
+    : null
   const commentEl = document.querySelector<HTMLElement>('.yun-comment')
   const flagText = `来立个 Flag！准备搭「${state.siteTitle}」，写下第一句：${displayBody.value}`
 
@@ -543,7 +553,9 @@ function checkInToComments(event?: Event) {
   }))
 
   commentEl.scrollIntoView({
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    behavior: prefersReducedMotion()
+      ? 'auto'
+      : 'smooth',
     block: 'start',
   })
 

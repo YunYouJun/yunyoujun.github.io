@@ -54,7 +54,9 @@ async function startDevtools(t: TestContext, plugins: Plugin[]) {
   const server = await createServer({
     configFile: false,
     plugins: [...plugins, probe],
-    devtools: { banner() {} },
+    devtools: {
+      banner() {},
+    },
     server: { middlewareMode: true, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   })
@@ -73,7 +75,11 @@ test('Valaxy owns its RPCs while Vite messages keep the shared open service', as
       process.env.LAUNCH_EDITOR = previousEditor
   })
 
-  const { context, installations } = await startDevtools(t, [ValaxyDevtools({ userRoot: process.cwd() })])
+  const { context, installations } = await startDevtools(t, [
+    ValaxyDevtools({
+      userRoot: process.cwd(),
+    }),
+  ])
   assert.equal(installations.length, 1, 'service-open must not be installed again after initialization')
   const getOptions = context.rpc.invokeLocal.bind(context.rpc) as (method: string) => Promise<{ editor: string }>
   assert.equal((await getOptions('valaxy:get-options')).editor, 'code')
@@ -81,7 +87,12 @@ test('Valaxy owns its RPCs while Vite messages keep the shared open service', as
   assert.match((await highlight('valaxy:service:shiki:highlight', { code: '{\"ready\":true}', lang: 'json' })).html, /ready/)
   assert.equal(context.services.has('@devframes/service-shiki'), false)
   const titles = context.frames.map(frame => frame.title)
-  for (const title of ['Valaxy', 'Messages', 'Terminals', 'Devframe Inspector'])
+  for (const title of [
+    'Valaxy',
+    'Messages',
+    'Terminals',
+    'Devframe Inspector',
+  ])
     assert.ok(titles.includes(title), `${title} must remain available`)
 })
 
@@ -97,7 +108,12 @@ test('Valaxy services finish installing when another frame initialized the host 
     name: 'Earlier frame',
     setup() {},
   })
-  const { context, installations } = await startDevtools(t, [earlierFrame, ValaxyDevtools({ userRoot: process.cwd() })])
+  const { context, installations } = await startDevtools(t, [
+    earlierFrame,
+    ValaxyDevtools({
+      userRoot: process.cwd(),
+    }),
+  ])
   assert.equal(installations.length, 1, 'Valaxy must not reinstall the host open service')
   const highlight = context.rpc.invokeLocal.bind(context.rpc) as (name: string, input: { code: string, lang: string }) => Promise<{ html: string }>
   assert.match((await highlight('valaxy:service:shiki:highlight', { code: 'const x = 1', lang: 'typescript' })).html, /const/)
@@ -119,7 +135,9 @@ test('a late Valaxy frame initializes independently of pending host services', a
   })
   try {
     await started.promise
-    const plugin = ValaxyDevtools({ userRoot: process.cwd() })
+    const plugin = ValaxyDevtools({
+      userRoot: process.cwd(),
+    })
     t.after(async () => {
       if (typeof plugin.closeBundle === 'function')
         await plugin.closeBundle.call({} as never)

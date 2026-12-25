@@ -86,12 +86,14 @@ export default defineSiteConfig({
       color: '#1da1f2',
     },
     ...(!isBeianMode
-      ? [{
-          name: 'Telegram Channel',
-          link: 'https://t.me/elpsycn',
-          icon: 'i-ri-telegram-line',
-          color: '#0088CC',
-        }]
+      ? [
+          {
+            name: 'Telegram Channel',
+            link: 'https://t.me/elpsycn',
+            icon: 'i-ri-telegram-line',
+            color: '#0088CC',
+          },
+        ]
       : []),
     {
       name: 'E-Mail',

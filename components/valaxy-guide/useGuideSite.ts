@@ -196,7 +196,9 @@ export function useGuideSite() {
 
   const normalizedRepo = computed(() => sanitizeRepoSlug(state.repoName))
   const isRootRepo = computed(() => /\.github\.io$/i.test(normalizedRepo.value))
-  const basePath = computed(() => (isRootRepo.value ? '/' : `/${normalizedRepo.value}/`))
+  const basePath = computed(() => (isRootRepo.value
+    ? '/'
+    : `/${normalizedRepo.value}/`))
   const siteUrl = computed(() =>
     isRootRepo.value
       ? `https://${normalizedRepo.value}/`
@@ -223,7 +225,9 @@ export function useGuideSite() {
   }
 
   function setAllEnvTools(checked: boolean) {
-    state.envCheckedTools = checked ? [...ENV_TOOL_IDS] : []
+    state.envCheckedTools = checked
+      ? [...ENV_TOOL_IDS]
+      : []
     syncEnvCompletion()
   }
 

@@ -108,8 +108,12 @@ function handleEditorKeydown(event: KeyboardEvent) {
 function handleTabKeydown(event: KeyboardEvent) {
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault()
-    activeTab.value = activeTab.value === 'hmr' ? 'more' : 'hmr'
-    tabEls.value[activeTab.value === 'hmr' ? 0 : 1]?.focus()
+    activeTab.value = activeTab.value === 'hmr'
+      ? 'more'
+      : 'hmr'
+    tabEls.value[activeTab.value === 'hmr'
+      ? 0
+      : 1]?.focus()
   }
 }
 

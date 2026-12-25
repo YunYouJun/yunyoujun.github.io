@@ -18,16 +18,20 @@ interface TabItem {
   component: Component
 }
 
-const tabs = computed<TabItem[]>(() => [{
-  name: t('tab.sponsor_list'),
-  component: SponsorsList,
-}, {
-  name: t('tab.other_sponsors'),
-  component: SponsorsOther,
-}, {
-  name: t('tab.expense'),
-  component: SponsorExpenseTable,
-}])
+const tabs = computed<TabItem[]>(() => [
+  {
+    name: t('tab.sponsor_list'),
+    component: SponsorsList,
+  },
+  {
+    name: t('tab.other_sponsors'),
+    component: SponsorsOther,
+  },
+  {
+    name: t('tab.expense'),
+    component: SponsorExpenseTable,
+  },
+])
 
 const currentTab = shallowRef<TabItem>(tabs.value[0])
 

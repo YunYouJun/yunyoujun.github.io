@@ -40,7 +40,9 @@ const ingredientMatches = computed(() =>
 )
 
 const visibleMatches = computed(() =>
-  showAllMatches.value ? ingredientMatches.value : ingredientMatches.value.slice(0, 6),
+  showAllMatches.value
+    ? ingredientMatches.value
+    : ingredientMatches.value.slice(0, 6),
 )
 
 const hiddenCount = computed(() =>
@@ -48,7 +50,9 @@ const hiddenCount = computed(() =>
 )
 
 const chosenRecipe = computed(() =>
-  state.chosenRecipeId ? RECIPE_MAP[state.chosenRecipeId] ?? null : null,
+  state.chosenRecipeId
+    ? RECIPE_MAP[state.chosenRecipeId] ?? null
+    : null,
 )
 
 const swipeBasePool = computed(() => {
@@ -92,15 +96,22 @@ const topCardStyle = computed(() => {
 })
 
 const skipIndicatorOpacity = computed(() =>
-  dragX.value < -12 ? Math.min(1, Math.abs(dragX.value) / 80) : 0,
+  dragX.value < -12
+    ? Math.min(1, Math.abs(dragX.value) / 80)
+    : 0,
 )
 
 const chooseIndicatorOpacity = computed(() =>
-  dragX.value > 12 ? Math.min(1, dragX.value / 80) : 0,
+  dragX.value > 12
+    ? Math.min(1, dragX.value / 80)
+    : 0,
 )
 
 watch(
-  () => [state.selectedIngredients.join(','), state.selectedTool],
+  () => [
+    state.selectedIngredients.join(','),
+    state.selectedTool,
+  ],
   () => {
     showAllMatches.value = false
     deckIndex.value = 0
@@ -200,7 +211,9 @@ function finishPointer(event: PointerEvent, commit: boolean) {
 
 function formatMissingNames(ids: string[]) {
   const names = ids.slice(0, 2).map(id => INGREDIENT_MAP[id]?.name ?? id)
-  return ids.length > 2 ? `${names.join('、')}等` : names.join('、')
+  return ids.length > 2
+    ? `${names.join('、')}等`
+    : names.join('、')
 }
 </script>
 

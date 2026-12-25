@@ -282,7 +282,10 @@ const x = d3
 // y 轴的缩放比例尺
 const y = d3
   .scaleLinear()
-  .domain([0, d3.max(data, d => d.value)])
+  .domain([
+    0,
+    d3.max(data, d => d.value)
+  ])
   .nice()
   .range([height - margin.bottom, margin.top])
 ```
@@ -496,7 +499,10 @@ import Vue from '@vitejs/plugin-vue'
 import Pages from 'vite-plugin-pages'
 
 export default {
-  plugins: [Vue(), Pages()],
+  plugins: [
+    Vue(),
+    Pages()
+  ],
 }
 ```
 
@@ -551,7 +557,11 @@ export default createStore({
     // form,
   },
   strict: debug,
-  plugins: debug ? [createLogger()] : [],
+  plugins: debug
+    ? [
+        createLogger()
+      ]
+    : [],
 })
 ```
 

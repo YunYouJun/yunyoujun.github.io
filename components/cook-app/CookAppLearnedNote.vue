@@ -70,7 +70,9 @@ function cycleCandidate() {
   if (list.length <= 1)
     return
   const idx = list.indexOf(activeCandidateId.value)
-  const nextIdx = idx === -1 ? 0 : (idx + 1) % list.length
+  const nextIdx = idx === -1
+    ? 0
+    : (idx + 1) % list.length
   activeCandidateId.value = list[nextIdx]
 }
 

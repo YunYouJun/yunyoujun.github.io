@@ -94,7 +94,9 @@ export function scrollToSection(id: string) {
     return
 
   target.scrollIntoView({
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    behavior: prefersReducedMotion()
+      ? 'auto'
+      : 'smooth',
     block: 'start',
   })
 
@@ -172,7 +174,9 @@ export function useCookArticle() {
     ]
     const currentKey = [...state.selectedIngredients].sort().join(',')
     const candidates = presets.filter(pair => [...pair].sort().join(',') !== currentKey)
-    const pool = candidates.length > 0 ? candidates : presets
+    const pool = candidates.length > 0
+      ? candidates
+      : presets
     const chosen = pool[Math.floor(Math.random() * pool.length)]
     if (chosen && matchRecipes(chosen).length > 0) {
       state.selectedIngredients = [...chosen]

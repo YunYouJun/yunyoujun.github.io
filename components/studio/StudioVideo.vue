@@ -30,7 +30,9 @@ const iframeSrc = computed(() => {
 })
 
 const activeSeekTime = computed(() =>
-  activeSeekSeconds.value != null ? formatTimestamp(activeSeekSeconds.value) : null,
+  activeSeekSeconds.value != null
+    ? formatTimestamp(activeSeekSeconds.value)
+    : null,
 )
 
 // An SSR image can fail before hydration attaches the error listener.

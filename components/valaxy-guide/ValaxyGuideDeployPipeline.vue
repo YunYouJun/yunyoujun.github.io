@@ -74,7 +74,9 @@ function stepStatus(idx: number): 'done' | 'running' | 'pending' {
       return 'running'
     return 'pending'
   }
-  return idx < completedCount.value ? 'done' : 'pending'
+  return idx < completedCount.value
+    ? 'done'
+    : 'pending'
 }
 
 function advanceStep(idx: number) {
@@ -110,7 +112,9 @@ function simulatePush() {
 }
 
 function toggleStep(id: string) {
-  expandedStepId.value = expandedStepId.value === id ? '' : id
+  expandedStepId.value = expandedStepId.value === id
+    ? ''
+    : id
 }
 
 function selectRepoPreset(name: string) {

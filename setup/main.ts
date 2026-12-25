@@ -17,7 +17,9 @@ export default defineAppSetup(({ app, isClient, router }) => {
     const view: PageView = {
       page_path: path,
       page_location: new URL(router.resolve(fullPath).href, window.location.href).href,
-      page_title: typeof name === 'string' ? name : undefined,
+      page_title: typeof name === 'string'
+        ? name
+        : undefined,
     }
     if (sendView)
       sendView(view)

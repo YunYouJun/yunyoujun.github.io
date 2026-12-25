@@ -22,7 +22,10 @@ test('reports a missing page and provides a way back', async ({ context, page })
 
   const report = page.getByRole('link', { name: '在 GitHub 反馈', exact: true })
   await expect(report).toHaveAttribute('rel', 'noreferrer')
-  const [issue] = await Promise.all([page.waitForEvent('popup'), report.click()])
+  const [issue] = await Promise.all([
+    page.waitForEvent('popup'),
+    report.click(),
+  ])
   await expect(issue.getByText('Issue form')).toBeVisible()
   const url = new URL(issue.url())
   expect(url.searchParams.get('title')).toBe(`404: ${missingPath}`)

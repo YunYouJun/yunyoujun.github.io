@@ -22,8 +22,12 @@ const totalSites = computed(() => {
 
 const connectorLines = computed(() => {
   return siteGroups.map((group, index) => {
-    const curveX = (50 + group.x) / 2 + (index % 2 === 0 ? 4 : -4)
-    const curveY = (50 + group.y) / 2 + (index % 3 === 0 ? -5 : 5)
+    const curveX = (50 + group.x) / 2 + (index % 2 === 0
+      ? 4
+      : -4)
+    const curveY = (50 + group.y) / 2 + (index % 3 === 0
+      ? -5
+      : 5)
 
     return {
       id: group.id,
@@ -88,7 +92,9 @@ function getDisplayHost(url: string) {
 
 function getFaviconUrl(url: string) {
   const origin = getSiteOrigin(url)
-  const file = faviconStages.value[origin] === 'ico' ? 'favicon.ico' : 'favicon.svg'
+  const file = faviconStages.value[origin] === 'ico'
+    ? 'favicon.ico'
+    : 'favicon.svg'
 
   return `${origin}/${file}`
 }
@@ -99,7 +105,9 @@ function shouldShowFavicon(url: string) {
 
 function markFaviconFailed(url: string) {
   const origin = getSiteOrigin(url)
-  faviconStages.value[origin] = faviconStages.value[origin] === 'ico' ? 'fallback' : 'ico'
+  faviconStages.value[origin] = faviconStages.value[origin] === 'ico'
+    ? 'fallback'
+    : 'ico'
 }
 
 function getStatusLabel(status?: SiteStatus) {

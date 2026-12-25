@@ -20,7 +20,9 @@ const appStore = useAppStore()
 const { t } = useI18n()
 
 const themeTitle = computed(() => {
-  return appStore.isDark ? t('button.toggle_light') : t('button.toggle_dark')
+  return appStore.isDark
+    ? t('button.toggle_light')
+    : t('button.toggle_dark')
 })
 
 const styles = computed(() => {
@@ -35,7 +37,11 @@ function toggle(e: MouseEvent) {
   console.log(
     `%c The World %c ${mode} `,
     'background:#35495e; padding: 1px; border-radius: 3px 0 0 3px;  color: #fff',
-    `background:${mode === 'dark' ? 'black' : 'white'}; padding: 1px; border-radius: 0 3px 3px 0;  color: ${mode === 'dark' ? 'white' : 'black'}`,
+    `background:${mode === 'dark'
+      ? 'black'
+      : 'white'}; padding: 1px; border-radius: 0 3px 3px 0;  color: ${mode === 'dark'
+      ? 'white'
+      : 'black'}`,
   )
   if (appStore.isDark) {
     theWorldOut.play()
@@ -45,7 +51,9 @@ function toggle(e: MouseEvent) {
     theWorldIn.play()
     theWorldIn.sound.value.fade(0.1, 0, 1000)
   }
-  props.transition ? appStore.toggleDarkWithTransition(e) : appStore.toggleDark()
+  props.transition
+    ? appStore.toggleDarkWithTransition(e)
+    : appStore.toggleDark()
 }
 </script>
 

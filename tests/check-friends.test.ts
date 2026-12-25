@@ -31,7 +31,11 @@ test('retries server and network failures', async () => {
     attempts: 2,
     fetchImpl: async () => {
       serverAttempts++
-      return new Response('', { status: serverAttempts === 1 ? 503 : 200 })
+      return new Response('', {
+        status: serverAttempts === 1
+          ? 503
+          : 200,
+      })
     },
   })
 
@@ -58,7 +62,9 @@ test('checks friends concurrently while preserving source order', async () => {
   const results = await checkFriends([friend, another], {
     concurrency: 2,
     fetchImpl: async input => new Response('', {
-      status: String(input).includes('another') ? 403 : 200,
+      status: String(input).includes('another')
+        ? 403
+        : 200,
     }),
   })
 

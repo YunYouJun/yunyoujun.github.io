@@ -119,7 +119,9 @@ export async function checkFriendSite(
         httpStatus: response.status,
         knownHidden: false,
         name: friend.name,
-        reason: status === 'reachable' ? undefined : `HTTP ${response.status}`,
+        reason: status === 'reachable'
+          ? undefined
+          : `HTTP ${response.status}`,
         status,
         url: friend.url,
       }
@@ -157,7 +159,9 @@ export async function checkFriends(
   }
 
   await Promise.all(
-    Array.from({ length: Math.min(concurrency, friends.length) }, () => worker()),
+    Array.from({
+      length: Math.min(concurrency, friends.length),
+    }, () => worker()),
   )
 
   return results
@@ -209,7 +213,9 @@ function numberArgument(name: string, fallback: number) {
   const prefix = `--${name}=`
   const argument = process.argv.find(value => value.startsWith(prefix))
   const value = Number(argument?.slice(prefix.length))
-  return Number.isFinite(value) && value > 0 ? value : fallback
+  return Number.isFinite(value) && value > 0
+    ? value
+    : fallback
 }
 
 function stringArgument(name: string, fallback: string) {
@@ -234,7 +240,9 @@ async function main() {
     if (result.status === 'reachable')
       continue
 
-    const detail = result.httpStatus ? `HTTP ${result.httpStatus}` : result.reason
+    const detail = result.httpStatus
+      ? `HTTP ${result.httpStatus}`
+      : result.reason
     const status = result.knownHidden ? 'known-hidden' : result.status
     console.warn(`[friends] ${status}: ${result.name} <${result.url}> (${detail})`)
   }

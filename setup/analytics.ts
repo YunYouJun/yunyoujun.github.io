@@ -19,6 +19,8 @@ function startClarity() {
 
 export function startAnalytics(app: App) {
   startClarity()
-  app.use(VueGtag, { property: { id: 'G-1LL0D86CY9' } })
+  app.use(VueGtag, {
+    property: { id: 'G-1LL0D86CY9' },
+  })
   return useGtag().pageview
 }

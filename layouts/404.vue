@@ -20,7 +20,9 @@ onMounted(() => {
   mounted.value = true
 })
 const missingPath = computed(() =>
-  mounted.value && !/^\/404(?:\.html)?\/?$/.test(route.path) ? route.path : '',
+  mounted.value && !/^\/404(?:\.html)?\/?$/.test(route.path)
+    ? route.path
+    : '',
 )
 
 const issueLink = computed(() => {
@@ -30,7 +32,9 @@ const issueLink = computed(() => {
 
   const url = new URL(issueUrl)
   const path = missingPath.value
-  url.searchParams.set('title', path ? `404: ${path}` : '404')
+  url.searchParams.set('title', path
+    ? `404: ${path}`
+    : '404')
   url.searchParams.set('body', t('not_found.issue_body', { path }))
   return url.href
 })

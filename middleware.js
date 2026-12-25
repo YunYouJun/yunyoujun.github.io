@@ -90,16 +90,23 @@ export function middleware(context) {
   const path = url.pathname.replace(/%27/g, '\'').replace(/\/$/, '')
   if (path === `${legacyNovelPrefix}/aqua's-planet`) {
     const target = new URL(`/posts/planet-of-aqua${url.search}`, url)
-    return new Response(null, { status: 301, headers: { Location: target.href } })
+    return new Response(null, {
+      status: 301,
+      headers: { Location: target.href },
+    })
   }
 
   if (!directNotFoundPaths.includes(path)) {
     return context.next
       ? context.next()
-      : new Response(null, { headers: { 'x-middleware-next': '1' } })
+      : new Response(null, {
+          headers: { 'x-middleware-next': '1' },
+        })
   }
 
-  return new Response(request.method === 'HEAD' ? null : notFoundPage, {
+  return new Response(request.method === 'HEAD'
+    ? null
+    : notFoundPage, {
     status: 404,
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   })

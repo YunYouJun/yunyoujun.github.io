@@ -16,13 +16,23 @@ test.beforeEach(async ({ page }) => {
     if (url.includes('/api/comment') && url.includes('type=count')) {
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [0] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [0],
+        }),
       })
     }
     if (url.includes('/api/article')) {
       return route.fulfill({
         contentType: 'application/json',
-        body: JSON.stringify({ errno: 0, errmsg: '', data: [{ time: 0 }] }),
+        body: JSON.stringify({
+          errno: 0,
+          errmsg: '',
+          data: [
+            { time: 0 },
+          ],
+        }),
       })
     }
     return route.fulfill({
@@ -30,13 +40,26 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify({
         errno: 0,
         errmsg: '',
-        data: { data: [], count: 0, totalPages: 1, page: 1, pageSize: 10 },
+        data: {
+          data: [],
+          count: 0,
+          totalPages: 1,
+          page: 1,
+          pageSize: 10,
+        },
       }),
     })
   })
   await page.route('https://unpkg.com/**', route => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ name: 'emoji', folder: '', icon: 'smile', prefix: '', type: 'png', items: [] }),
+    body: JSON.stringify({
+      name: 'emoji',
+      folder: '',
+      icon: 'smile',
+      prefix: '',
+      type: 'png',
+      items: [],
+    }),
   }))
   await page.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
   await page.route('https://analytics.google.com/**', route => route.fulfill({ contentType: 'text/javascript', body: '' }))
@@ -177,7 +200,12 @@ test('cook-app interactive components work end-to-end across desktop, mobile, an
       ctx.fillStyle = cssColor
       ctx.fillRect(0, 0, 1, 1)
       const data = ctx.getImageData(0, 0, 1, 1).data
-      return [data[0], data[1], data[2], data[3] / 255]
+      return [
+        data[0],
+        data[1],
+        data[2],
+        data[3] / 255,
+      ]
     }
 
     function compositeOver(fg: [number, number, number, number], bg: [number, number, number]): [number, number, number] {
@@ -192,7 +220,9 @@ test('cook-app interactive components work end-to-end across desktop, mobile, an
     function luminance(rgb: [number, number, number]): number {
       const [r, g, b] = rgb.map((channel) => {
         const value = channel / 255
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        return value <= 0.04045
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4
       })
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
@@ -206,7 +236,9 @@ test('cook-app interactive components work end-to-end across desktop, mobile, an
 
     function resolveEffectiveBg(el: Element): [number, number, number] {
       const isDark = document.documentElement.classList.contains('dark')
-      let base: [number, number, number] = isDark ? [17, 17, 20] : [255, 255, 255]
+      let base: [number, number, number] = isDark
+        ? [17, 17, 20]
+        : [255, 255, 255]
       const chain: Element[] = []
       let curr: Element | null = el
       while (curr) {
