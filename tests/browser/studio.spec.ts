@@ -11,6 +11,28 @@ async function waitForHydration(page: Page) {
 // External font stylesheets can block DOMContentLoaded; navigation tests use system fonts.
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
+  await page.route('https://api.yunle.fun/v1/comments/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/threads/summary')) {
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ spaceKey: 'blog:yunyoujun', items: [] }),
+      })
+    }
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        spaceKey: 'blog:yunyoujun',
+        canonicalKey: '/',
+        resolvedFromAlias: false,
+        readonlyMode: false,
+        thread: null,
+        comments: [],
+        nextCursor: null,
+        myReactions: { thread: [], comments: {} },
+      }),
+    })
+  })
   await page.route('https://waline.yunyoujun.cn/**', (route) => {
     const url = route.request().url()
     if (url.includes('/api/comment') && url.includes('type=count')) {

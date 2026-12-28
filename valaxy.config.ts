@@ -1,10 +1,15 @@
 import type { UserThemeConfig } from 'valaxy-theme-yun'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { defineValaxyConfig } from 'valaxy'
 
 import { addonComponents } from 'valaxy-addon-components'
 import { addonGirls } from 'valaxy-addon-girls'
 import { addonWaline } from 'valaxy-addon-waline'
 import { isBeianMode } from './config/beian'
+
+const useYunleComments = process.env.VITE_COMMENTS_PROVIDER !== 'waline'
+const yunleCommentSectionPath = fileURLToPath(new URL('./components/YunleCommentSection.vue', import.meta.url))
 
 const safelist = [
   'i-ri-home-line',
@@ -54,15 +59,19 @@ export default defineValaxyConfig<UserThemeConfig> ({
   addons: [
     addonComponents(),
     addonGirls(),
-    // Protocol-relative //unpkg.com becomes http on the preview server.
-    // That host redirects to https without CORS headers, so emoji fetches
-    // fail in browser tests. Production is already https.
-    addonWaline({
-      serverURL: 'https://waline.yunyoujun.cn',
-      cdn: 'https://unpkg.com/',
-      // pageview: true,
-      comment: !isBeianMode,
-    }),
+    ...(!useYunleComments
+      ? [
+          // Protocol-relative //unpkg.com becomes http on the preview server.
+          // That host redirects to https without CORS headers, so emoji fetches
+          // fail in browser tests. Production is already https.
+          addonWaline({
+            serverURL: 'https://waline.yunyoujun.cn',
+            cdn: 'https://unpkg.com/',
+            // pageview: true,
+            comment: !isBeianMode,
+          }),
+        ]
+      : []),
   ],
 
   vue: {
@@ -70,4 +79,28 @@ export default defineValaxyConfig<UserThemeConfig> ({
       (tag: string) => ['meting-js'].includes(tag),
     ],
   },
+
+  ...(useYunleComments
+    ? {
+        vite: {
+          plugins: [
+            {
+              name: 'yunle-comments-swap',
+              enforce: 'pre',
+              load(id: string) {
+                if (id.replace(/\\/g, '/').endsWith('/valaxy-theme-yun/components/YunComment.vue')) {
+                  return [
+                    `<script setup lang="ts">`,
+                    `import YunleCommentSection from ${JSON.stringify(yunleCommentSectionPath)}`,
+                    `</script>`,
+                    `<template><YunleCommentSection /></template>`,
+                  ].join('\n')
+                }
+                return null
+              },
+            },
+          ],
+        },
+      }
+    : {}),
 })
