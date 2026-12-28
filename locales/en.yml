@@ -38,6 +38,16 @@ comments:
   submit_reply: Reply
   submitting: Posting...
   readonly: Comments are currently read-only for this space.
+  login_required_prompt: Sign in with your YunLeFun account to post or reply (likes and reports work without signing in).
+  login_action: Sign in with YunLeFun
+  logging_in: Redirecting...
+  logout_action: Sign out
+  commenting_as: 'Signed in as '
+  auth_required_error: Please sign in with your YunLeFun account before posting.
+  session_changed_error: Your sign-in status changed. Please confirm your account and submit again.
+  auth_callback_loading: Completing YunLeFun sign-in...
+  auth_callback_error: Sign-in could not be completed. Please go back and try again.
+  auth_callback_home: Back to home
   loading: Loading comments...
   empty: No comments yet. Be the first to say hi.
   pinned: Pinned

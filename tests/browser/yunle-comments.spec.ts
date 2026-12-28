@@ -27,7 +27,8 @@ function escapeHtml(raw: string): string {
     .replaceAll('>', '&gt;')
 }
 
-async function installStatefulCommentsMock(page: Page) {
+async function installStatefulCommentsMock(page: Page, options: { authPolicy?: 'guest_or_user' | 'user_only' } = {}) {
+  const authPolicy = options.authPolicy ?? 'guest_or_user'
   const threads = new Map<string, { approvedCount: number, comments: MockCommentNode[] }>([
     [
       '/about',
@@ -119,6 +120,7 @@ async function installStatefulCommentsMock(page: Page) {
           spaceKey: 'blog:yunyoujun',
           canonicalKey: key,
           resolvedFromAlias: false,
+          authPolicy,
           readonlyMode: false,
           thread: {
             id: `thread-${key}`,
@@ -154,6 +156,15 @@ async function installStatefulCommentsMock(page: Page) {
     }
 
     if (req.method() === 'POST' && path.endsWith('/comments')) {
+      const authHeader = req.headers().authorization || ''
+      if (authPolicy === 'user_only' && !authHeader.startsWith('Bearer ')) {
+        return route.fulfill({
+          status: 401,
+          headers: corsHeaders,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'AUTH_REQUIRED' }),
+        })
+      }
       const body = req.postDataJSON() as {
         threadKey?: string
         parentId?: string | null
@@ -167,12 +178,15 @@ async function installStatefulCommentsMock(page: Page) {
         threads.set(key, bucket)
       }
       const id = `mock-new-${nextSeq++}`
+      const isAuthenticated = authHeader.startsWith('Bearer ')
       const node: MockCommentNode = {
         id,
         rootId: body.parentId ?? null,
         parentId: body.parentId ?? null,
-        authorType: 'guest',
-        authorDisplay: body.nick || '匿名',
+        authorType: isAuthenticated ? 'yunlefun_user' : 'guest',
+        authorDisplay: isAuthenticated
+          ? '云游君测试'
+          : (body.nick || '匿名'),
         contentHtml: `<p>${escapeHtml(body.contentMd || '')}</p>`,
         status: 'approved',
         isPinned: false,
@@ -270,7 +284,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
   })
 
   test('loads real migrated historical comments and nested replies', async ({ page }) => {
-    await page.goto('/about')
+    await page.goto('/about', { waitUntil: 'domcontentloaded' })
     const section = page.locator('.yunle-comments')
     await section.scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
@@ -278,7 +292,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     expect(aboutCount).toBeGreaterThanOrEqual(390)
     await expect(page.locator('.yc-item').first()).toBeVisible()
 
-    await page.goto('/posts/how-to-build-your-site')
+    await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
     await section.scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     await expect(page.getByTestId('yunle-comment-count')).toHaveText('159')
@@ -298,6 +312,8 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(powered).toHaveCSS('display', 'flex')
     await expect(powered).toHaveText('由 云言 提供支持')
     await expect(powered.locator('> *')).toHaveText(['由', '云言', '提供支持'])
+    await expect(powered.locator('svg.yc-powered-mark')).toBeVisible()
+    await expect(powered.locator('svg.yc-powered-mark')).toHaveAttribute('width', '16')
     const poweredGap = await powered.evaluate(el => Number.parseFloat(getComputedStyle(el).columnGap || '0'))
     expect(poweredGap).toBeGreaterThan(0)
     const poweredBoxes = await powered.locator('> *').evaluateAll(els => els.map(el => el.getBoundingClientRect()))
@@ -372,5 +388,177 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     const persisted = section.locator('.yc-item', { hasText: marker }).first()
     await expect(persisted).toBeVisible({ timeout: 10000 })
     await expect(persisted.locator('.yc-child', { hasText: `REPLY-${marker}` })).toBeVisible()
+  })
+
+  test('enforces user_only login gate, allows guest like/report, and completes OAuth PKCE flow', async ({ page }) => {
+    test.skip(isLocalApi, 'Uses mocked authPolicy=user_only and auth.yunle.fun OAuth endpoints')
+    await page.unroute('https://api.yunle.fun/v1/comments/**')
+    await installStatefulCommentsMock(page, { authPolicy: 'user_only' })
+
+    let capturedAuthUrl: URL | null = null
+    await page.route('https://auth.yunle.fun/api/auth/**', async (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const authCors = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      }
+      if (req.method() === 'OPTIONS')
+        return route.fulfill({ status: 204, headers: authCors })
+
+      if (url.pathname.endsWith('/oauth2/authorize')) {
+        capturedAuthUrl = url
+        const state = url.searchParams.get('state') || ''
+        const callbackUrl = new URL(url.searchParams.get('redirect_uri') || '/')
+        callbackUrl.searchParams.set('code', 'mock-code')
+        callbackUrl.searchParams.set('state', state)
+        callbackUrl.searchParams.set('iss', 'https://auth.yunle.fun/api/auth')
+        return route.fulfill({
+          status: 302,
+          headers: {
+            Location: callbackUrl.toString(),
+          },
+        })
+      }
+
+      if (url.pathname.endsWith('/oauth2/token')) {
+        const body = req.postData() || ''
+        expect(body).toContain('code=mock-code')
+        expect(body).toContain('client_id=yunyoujun-blog-web')
+        expect(body).toContain('code_verifier=')
+        return route.fulfill({
+          status: 200,
+          headers: authCors,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            access_token: 'mock-access-token',
+            token_type: 'Bearer',
+            expires_in: 300,
+          }),
+        })
+      }
+
+      if (url.pathname.endsWith('/oauth2/userinfo')) {
+        expect(req.headers().authorization).toBe('Bearer mock-access-token')
+        return route.fulfill({
+          status: 200,
+          headers: authCors,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            sub: 'user-1',
+            name: '云游君测试',
+            picture: null,
+            email: 'tester@example.com',
+          }),
+        })
+      }
+
+      return route.fulfill({ status: 404, headers: authCors })
+    })
+
+    await page.goto('/about')
+    const section = page.locator('.yunle-comments')
+    await section.scrollIntoViewIfNeeded()
+    await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
+
+    // Unauthenticated user_only state shows login gate and hides guest inputs
+    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    await expect(section.locator('input[autocomplete="nickname"]')).toHaveCount(0)
+
+    // Guest like & report remain usable without login
+    const existingItem = section.locator('.yc-item').first()
+    const likeBtn = existingItem.locator('.yc-action-btn').first()
+    await likeBtn.click()
+    await expect(likeBtn).toContainText('3')
+    await existingItem.getByRole('button', { name: '举报' }).click()
+    await existingItem.getByRole('button', { name: '提交举报' }).click()
+    await expect(section.locator('.yc-notice--ok')).toContainText('已收到你的举报')
+
+    // Login starts PKCE authorize flow, returns via /auth/callback, and lands back on /about#yunle-comments
+    await section.getByTestId('yunle-login-btn').click()
+    await expect(section.getByTestId('yunle-user-bar')).toBeVisible({ timeout: 12000 })
+    await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
+    await expect(section.getByTestId('yunle-user-bar')).toContainText('云游君测试')
+    expect(capturedAuthUrl).not.toBeNull()
+    expect(capturedAuthUrl!.searchParams.get('client_id')).toBe('yunyoujun-blog-web')
+    expect(capturedAuthUrl!.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(capturedAuthUrl!.searchParams.get('redirect_uri')).toContain('/auth/callback')
+
+    // Post authenticated comment and verify persistence + logout
+    const marker = `E2E-AUTH-${Date.now()}`
+    await section.locator('textarea.yc-textarea').fill(marker)
+    await section.locator('button.yc-submit[type="submit"]').click()
+    await expect(section.locator('.yc-item', { hasText: marker }).first()).toBeVisible({ timeout: 10000 })
+    await expect(section.locator('.yc-item', { hasText: marker }).first()).toContainText('云游君测试')
+
+    await page.reload()
+    await section.scrollIntoViewIfNeeded()
+    await expect(section.getByTestId('yunle-user-bar')).toContainText('云游君测试')
+
+    // Verify dark mode hover color is scoped to the brand link and not leaked globally to .dark
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    const bodyColor = await page.evaluate(() => getComputedStyle(document.body).color)
+    expect(bodyColor).not.toBe('rgb(56, 189, 248)')
+    await page.evaluate(() => document.documentElement.classList.remove('dark'))
+
+    await section.getByTestId('yunle-logout-btn').click()
+    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+
+    // Reply target is preserved across the OAuth redirect and submits with parentId
+    await section.locator('.yc-item').first().getByRole('button', { name: '回复' }).click()
+    await expect(section.locator('[data-auth-gate="true"] .yc-reply-banner')).toContainText('云游君测试')
+    await section.getByTestId('yunle-login-btn').click()
+    await expect(section.getByTestId('yunle-user-bar')).toBeVisible({ timeout: 12000 })
+    await expect(section.locator('.yc-reply-banner')).toContainText('云游君测试')
+    const replyMarker = `E2E-REPLY-AUTH-${Date.now()}`
+    await section.locator('textarea.yc-textarea').fill(replyMarker)
+    await section.locator('button.yc-submit[type="submit"]').click()
+    await expect(section.locator('.yc-child', { hasText: replyMarker }).first()).toBeVisible({ timeout: 10000 })
+  })
+
+  test('activates lazy comment host anchor after login return and reveals login on server AUTH_REQUIRED', async ({ page }) => {
+    test.skip(isLocalApi, 'Uses mocked authPolicy/OAuth endpoints')
+    await page.unroute('https://api.yunle.fun/v1/comments/**')
+    await installStatefulCommentsMock(page, { authPolicy: 'guest_or_user' })
+
+    // Override POST /comments to return 401 AUTH_REQUIRED despite initial guest_or_user policy
+    await page.route('https://api.yunle.fun/v1/comments/spaces/*/comments', async (route) => {
+      if (route.request().method() === 'POST') {
+        return route.fulfill({
+          status: 401,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
+            'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+          },
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'AUTH_REQUIRED' }),
+        })
+      }
+      return route.fallback()
+    })
+
+    await page.goto('/about')
+    const section = page.locator('.yunle-comments')
+    await section.scrollIntoViewIfNeeded()
+    await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
+    await section.locator('.yc-item').first().getByRole('button', { name: '回复' }).click()
+    await section.locator('textarea.yc-textarea').fill('Draft kept on 401')
+    await section.locator('button.yc-submit[type="submit"]').click()
+    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    await expect(section.getByTestId('yunle-login-btn')).toBeVisible()
+    await expect(section.locator('[data-auth-gate="true"] .yc-reply-banner')).toContainText('历史读者')
+
+    // Lazy page anchor exists on the always-mounted host and activates when navigated with #yunle-comments
+    await page.goto('/posts/build-your-site-with-valaxy#yunle-comments')
+    const host = page.locator('#yunle-comments.yun-comment-host')
+    await expect(host).toHaveAttribute('data-comment-activated', 'true', { timeout: 12000 })
+    await expect(host.locator('.yunle-comments')).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
+    const inViewport = await host.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return rect.top < window.innerHeight && rect.bottom > 0
+    })
+    expect(inViewport).toBe(true)
   })
 })

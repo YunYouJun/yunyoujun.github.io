@@ -5,6 +5,7 @@
 
 export type CommentStatus = 'approved' | 'waiting' | 'spam' | 'rejected' | 'deleted'
 export type ReportReasonCode = 'spam' | 'harassment' | 'illegal' | 'nsfw' | 'other'
+export type AuthPolicy = 'guest_or_user' | 'user_only' | 'read_only'
 
 export interface ReplyToSnapshot {
   commentId: string
@@ -42,6 +43,7 @@ export interface ResolveThreadResponse {
   spaceKey: string
   canonicalKey: string
   resolvedFromAlias: boolean
+  authPolicy?: AuthPolicy
   readonlyMode: boolean
   thread: {
     id: string
@@ -104,14 +106,31 @@ export class CommentsApiError extends Error {
   }
 }
 
-export function createSiteCommentsClient(baseUrl: string, spaceKey: string) {
+export function createSiteCommentsClient(
+  baseUrl: string,
+  spaceKey: string,
+  options: {
+    getAccessToken?: () => string | null | Promise<string | null>
+  } = {},
+) {
   const root = baseUrl.replace(/\/+$/, '')
   const encodedSpace = encodeURIComponent(spaceKey)
 
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function request<T>(path: string, init: RequestInit = {}, explicitToken?: string | null): Promise<T> {
     const headers = new Headers(init.headers)
     if (init.body && !headers.has('Content-Type'))
       headers.set('Content-Type', 'application/json')
+    if (!headers.has('Authorization')) {
+      if (explicitToken !== undefined) {
+        if (explicitToken)
+          headers.set('Authorization', `Bearer ${explicitToken}`)
+      }
+      else if (options.getAccessToken) {
+        const token = await options.getAccessToken()
+        if (token)
+          headers.set('Authorization', `Bearer ${token}`)
+      }
+    }
     const res = await fetch(`${root}${path}`, { ...init, headers })
     const data = await res.json().catch(() => null) as Record<string, unknown> | null
     if (!res.ok) {
@@ -135,7 +154,7 @@ export function createSiteCommentsClient(baseUrl: string, spaceKey: string) {
       return res.items[0] ?? null
     },
 
-    resolveThread(key: string, options: { cursor?: string | null, limit?: number } = {}): Promise<ResolveThreadResponse> {
+    resolveThread(key: string, options: { cursor?: string | null, limit?: number, accessToken?: string | null } = {}): Promise<ResolveThreadResponse> {
       const params = new URLSearchParams({ key })
       if (options.cursor)
         params.set('cursor', options.cursor)
@@ -143,10 +162,15 @@ export function createSiteCommentsClient(baseUrl: string, spaceKey: string) {
         params.set('limit', String(options.limit))
       return request<ResolveThreadResponse>(
         `/v1/comments/spaces/${encodedSpace}/threads/resolve?${params.toString()}`,
+        {},
+        options.accessToken,
       )
     },
 
-    createComment(payload: CreateCommentPayload): Promise<CreatedCommentResponse> {
+    createComment(
+      payload: CreateCommentPayload,
+      requestOptions: { accessToken?: string | null } = {},
+    ): Promise<CreatedCommentResponse> {
       return request<CreatedCommentResponse>(
         `/v1/comments/spaces/${encodedSpace}/comments`,
         {
@@ -156,6 +180,7 @@ export function createSiteCommentsClient(baseUrl: string, spaceKey: string) {
           },
           body: JSON.stringify(payload),
         },
+        requestOptions.accessToken,
       )
     },
 

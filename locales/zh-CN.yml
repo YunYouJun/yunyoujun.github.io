@@ -38,6 +38,16 @@ comments:
   submit_reply: 回复
   submitting: 发送中...
   readonly: 当前空间处于只读模式，暂不开放新评论。
+  login_required_prompt: 登录云乐坊账号后即可发表评论或回复（点赞和举报免登录）。
+  login_action: 使用云乐坊账号登录
+  logging_in: 跳转登录中...
+  logout_action: 退出登录
+  commenting_as: 当前账号：
+  auth_required_error: 请先登录云乐坊账号后再发表评论。
+  session_changed_error: 登录状态已变更，请确认当前账号后重新提交。
+  auth_callback_loading: 正在完成云乐坊账号登录...
+  auth_callback_error: 登录未能完成，请返回后重试。
+  auth_callback_home: 返回首页
   loading: 正在加载评论...
   empty: 还没有评论，来说第一句吧。
   pinned: 置顶

@@ -1,25 +1,54 @@
 <script setup lang="ts">
-import type { CommentThreadItem, ReportReasonCode } from '../utils/comments-client'
+import type { AuthPolicy, CommentThreadItem, ReportReasonCode } from '../utils/comments-client'
+import type { PendingReplyTarget, YunleBlogUser } from '../utils/yunle-auth'
 import { useFrontmatter } from 'valaxy'
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { commentsApiBase, commentsSpaceKey } from '../config/comments'
 import { CommentsApiError, createSiteCommentsClient } from '../utils/comments-client'
+import {
+  BLOG_SESSION_STORAGE_KEY,
+  clearPendingCommentDraft,
+  clearYunleBlogSession,
+  clearYunleBlogSessionIfMatches,
+  consumePendingCommentDraft,
+  getValidYunleAccessToken,
+  readYunleBlogSession,
+  resolveYunleAccessToken,
+  savePendingCommentDraft,
+  startYunleBlogLogin,
+  subscribeYunleSessionChange,
+} from '../utils/yunle-auth'
+
+const props = defineProps<{
+  poweredByHref?: string
+}>()
 
 const STORAGE_KEY = 'yunle-comments-guest-profile'
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const frontmatter = useFrontmatter()
-const client = createSiteCommentsClient(commentsApiBase, commentsSpaceKey)
+const client = createSiteCommentsClient(commentsApiBase, commentsSpaceKey, {
+  getAccessToken: () => getValidYunleAccessToken(),
+})
 
 const threadKey = computed(() => route.path || '/')
 const loading = ref(true)
 const loadingMore = ref(false)
 const submitting = ref(false)
+const authLoading = ref(false)
+const authPolicy = ref<AuthPolicy>('guest_or_user')
+const policyResolved = ref(false)
+const authRequiredByServer = ref(false)
+const currentUser = ref<YunleBlogUser | null>(null)
+const readonlyMode = ref(false)
+const effectiveReadonly = computed(() => readonlyMode.value || authPolicy.value === 'read_only')
+const requiresLogin = computed(() => !currentUser.value && (authPolicy.value === 'user_only' || authRequiredByServer.value))
+
 type NoticeKey = 'comments.submitted_waiting' | 'comments.submitted_success' | 'comments.report_success'
-type ErrorKind = 'load' | 'submit' | 'like' | 'report'
+type ErrorKind = 'load' | 'submit' | 'like' | 'report' | 'auth' | 'session_changed'
 const noticeState = ref<NoticeKey | null>(null)
 const errorState = ref<{ kind: ErrorKind, detail?: string } | null>(null)
 const noticeMessage = computed(() => (noticeState.value
@@ -29,6 +58,10 @@ const errorMessage = computed(() => {
   const state = errorState.value
   if (!state)
     return ''
+  if (state.kind === 'auth')
+    return t('comments.auth_required_error')
+  if (state.kind === 'session_changed')
+    return t('comments.session_changed_error')
   if (state.kind === 'load') {
     return state.detail
       ? t('comments.load_error', { message: state.detail })
@@ -48,7 +81,6 @@ const errorMessage = computed(() => {
     ? t('comments.report_error', { message: state.detail })
     : t('comments.report_error_fallback')
 })
-const readonlyMode = ref(false)
 const approvedCount = ref(0)
 const comments = ref<CommentThreadItem[]>([])
 const nextCursor = ref<string | null>(null)
@@ -58,7 +90,7 @@ const nick = ref('')
 const email = ref('')
 const website = ref('')
 const contentMd = ref('')
-const replyTo = ref<CommentThreadItem | null>(null)
+const replyTo = ref<PendingReplyTarget | null>(null)
 const reportingId = ref<string | null>(null)
 const reportReason = ref<ReportReasonCode>('spam')
 const reportDetail = ref('')
@@ -110,6 +142,8 @@ const markdownTipItems = computed(() => [
 ])
 
 const mdTipId = useId()
+const markBubbleId = useId()
+const markMaskId = useId()
 const mdTipRef = ref<HTMLElement | null>(null)
 const mdTipOpen = ref(false)
 const mdTipPinned = ref(false)
@@ -191,7 +225,47 @@ function formatTime(iso: string): string {
   }).format(date)
 }
 
+function applyPendingDraft(key: string) {
+  const pendingDraft = consumePendingCommentDraft(key)
+  if (!pendingDraft)
+    return
+  if (pendingDraft.content && !contentMd.value)
+    contentMd.value = pendingDraft.content
+  if (pendingDraft.replyTo && !replyTo.value)
+    replyTo.value = pendingDraft.replyTo
+}
+
+function syncCurrentUserFromStorage(refreshOnChange = false) {
+  const nextUser = readYunleBlogSession()?.user ?? null
+  const prevSub = currentUser.value?.sub ?? null
+  const nextSub = nextUser?.sub ?? null
+  const changed = prevSub !== nextSub
+    || (currentUser.value?.displayName ?? null) !== (nextUser?.displayName ?? null)
+    || (currentUser.value?.avatarUrl ?? null) !== (nextUser?.avatarUrl ?? null)
+  if (!changed)
+    return
+  currentUser.value = nextUser
+  if (nextUser)
+    authRequiredByServer.value = false
+  if (!nextUser && prevSub !== null)
+    likedIds.value = new Set()
+  if (refreshOnChange && prevSub !== nextSub && policyResolved.value)
+    void fetchThread(false)
+}
+
+function handlePageShow() {
+  authLoading.value = false
+  syncCurrentUserFromStorage(true)
+}
+
+function handleStorage(event: StorageEvent) {
+  if (event.key === null || event.key === BLOG_SESSION_STORAGE_KEY)
+    syncCurrentUserFromStorage(true)
+}
+
 async function fetchThread(append = false) {
+  const targetKey = threadKey.value
+  const requestCursor = append ? nextCursor.value : null
   if (append)
     loadingMore.value = true
   else
@@ -199,11 +273,39 @@ async function fetchThread(append = false) {
   errorState.value = null
 
   try {
-    const res = await client.resolveThread(threadKey.value, {
-      cursor: append ? nextCursor.value : null,
-      limit: 20,
-    })
+    const usedToken = await getValidYunleAccessToken()
+    syncCurrentUserFromStorage(false)
+    if (threadKey.value !== targetKey)
+      return
+    let res
+    try {
+      res = await client.resolveThread(targetKey, {
+        cursor: requestCursor,
+        limit: 20,
+        accessToken: usedToken,
+      })
+    }
+    catch (err) {
+      if (err instanceof CommentsApiError && err.status === 401 && usedToken) {
+        clearYunleBlogSessionIfMatches({ accessToken: usedToken })
+        syncCurrentUserFromStorage(false)
+        if (threadKey.value !== targetKey)
+          return
+        res = await client.resolveThread(targetKey, {
+          cursor: requestCursor,
+          limit: 20,
+          accessToken: null,
+        })
+      }
+      else {
+        throw err
+      }
+    }
+    if (threadKey.value !== targetKey)
+      return
+    authPolicy.value = res.authPolicy ?? 'guest_or_user'
     readonlyMode.value = res.readonlyMode
+    policyResolved.value = true
     approvedCount.value = res.thread?.approvedCount ?? 0
     nextCursor.value = res.nextCursor
     comments.value = append
@@ -222,6 +324,8 @@ async function fetchThread(append = false) {
     likedIds.value = nextLiked
   }
   catch (err) {
+    if (threadKey.value !== targetKey)
+      return
     errorState.value = {
       kind: 'load',
       detail: err instanceof CommentsApiError
@@ -230,51 +334,190 @@ async function fetchThread(append = false) {
     }
   }
   finally {
-    loading.value = false
-    loadingMore.value = false
+    if (threadKey.value === targetKey) {
+      loading.value = false
+      loadingMore.value = false
+    }
   }
+}
+
+async function handleLogin() {
+  if (authLoading.value)
+    return
+  authLoading.value = true
+  errorState.value = null
+  try {
+    await startYunleBlogLogin({
+      returnTo: route.fullPath || '/',
+      draftKey: threadKey.value,
+      draftContent: contentMd.value,
+      draftReplyTo: replyTo.value,
+    })
+  }
+  catch (err) {
+    authLoading.value = false
+    errorState.value = {
+      kind: 'submit',
+      detail: err instanceof Error
+        ? err.message
+        : undefined,
+    }
+  }
+}
+
+function handleLogout() {
+  clearYunleBlogSession()
+  currentUser.value = null
+  replyTo.value = null
+  noticeState.value = null
+  errorState.value = null
+  likedIds.value = new Set()
+  void fetchThread(false)
 }
 
 async function submitComment() {
   const text = contentMd.value.trim()
-  if (!text || submitting.value || readonlyMode.value)
+  if (!text || submitting.value || !policyResolved.value || effectiveReadonly.value)
     return
+  if (requiresLogin.value) {
+    errorState.value = { kind: 'auth' }
+    return
+  }
   submitting.value = true
   errorState.value = null
   noticeState.value = null
-  saveProfile()
+
+  const targetThreadKey = threadKey.value
+  const targetTitle = typeof frontmatter.value.title === 'string'
+    ? frontmatter.value.title
+    : undefined
+  const targetPageUrl = typeof window !== 'undefined'
+    ? window.location.href
+    : undefined
+  const targetReplyTo = replyTo.value
+    ? { ...replyTo.value }
+    : null
+  const displayedUser = currentUser.value
+  let accessToken: string | null = null
+
+  if (displayedUser) {
+    const tokenRes = await resolveYunleAccessToken({ expectedSub: displayedUser.sub })
+    if (threadKey.value !== targetThreadKey) {
+      submitting.value = false
+      return
+    }
+    const latestSession = readYunleBlogSession()
+    if (tokenRes.status === 'ok') {
+      if (!latestSession || latestSession.user.sub !== displayedUser.sub) {
+        currentUser.value = latestSession?.user ?? null
+        authRequiredByServer.value = false
+        errorState.value = { kind: 'session_changed' }
+        submitting.value = false
+        return
+      }
+      accessToken = tokenRes.accessToken
+    }
+    else if (latestSession && latestSession.user.sub !== displayedUser.sub) {
+      currentUser.value = latestSession.user
+      authRequiredByServer.value = false
+      errorState.value = { kind: 'session_changed' }
+      submitting.value = false
+      return
+    }
+    else if (tokenRes.status === 'transient_error') {
+      errorState.value = { kind: 'submit' }
+      submitting.value = false
+      return
+    }
+    else {
+      savePendingCommentDraft(targetThreadKey, text, targetReplyTo)
+      currentUser.value = null
+      authRequiredByServer.value = true
+      errorState.value = { kind: 'auth' }
+      submitting.value = false
+      return
+    }
+  }
+  else {
+    const latestSession = readYunleBlogSession()
+    if (latestSession?.user) {
+      currentUser.value = latestSession.user
+      authRequiredByServer.value = false
+      errorState.value = { kind: 'session_changed' }
+      submitting.value = false
+      return
+    }
+    saveProfile()
+  }
 
   try {
     const res = await client.createComment({
-      threadKey: threadKey.value,
-      title: typeof frontmatter.value.title === 'string'
-        ? frontmatter.value.title
-        : undefined,
-      pageUrl: typeof window !== 'undefined'
-        ? window.location.href
-        : undefined,
-      parentId: replyTo.value?.id ?? null,
-      nick: nick.value.trim() || undefined,
-      email: email.value.trim() || undefined,
-      website: website.value.trim() || undefined,
+      threadKey: targetThreadKey,
+      title: targetTitle,
+      pageUrl: targetPageUrl,
+      parentId: targetReplyTo?.id ?? null,
+      nick: displayedUser
+        ? undefined
+        : (nick.value.trim() || undefined),
+      email: displayedUser
+        ? undefined
+        : (email.value.trim() || undefined),
+      website: displayedUser
+        ? undefined
+        : (website.value.trim() || undefined),
       contentMd: text,
-    })
-    contentMd.value = ''
-    replyTo.value = null
-    if (res.comment.status === 'waiting') {
-      noticeState.value = 'comments.submitted_waiting'
-    }
-    else {
-      noticeState.value = 'comments.submitted_success'
-      await fetchThread(false)
+    }, { accessToken })
+    clearPendingCommentDraft(targetThreadKey)
+    if (threadKey.value === targetThreadKey) {
+      contentMd.value = ''
+      replyTo.value = null
+      if (res.comment.status === 'waiting') {
+        noticeState.value = 'comments.submitted_waiting'
+      }
+      else {
+        noticeState.value = 'comments.submitted_success'
+        await fetchThread(false)
+      }
     }
   }
   catch (err) {
-    errorState.value = {
-      kind: 'submit',
-      detail: err instanceof CommentsApiError
-        ? err.message
-        : undefined,
+    if (err instanceof CommentsApiError && (err.status === 401 || err.code === 'AUTH_REQUIRED')) {
+      if (displayedUser && accessToken) {
+        const cleared = clearYunleBlogSessionIfMatches({ accessToken, sub: displayedUser.sub })
+        const latestSession = readYunleBlogSession()
+        if (!cleared && latestSession && latestSession.user.sub !== displayedUser.sub) {
+          currentUser.value = latestSession.user
+          authRequiredByServer.value = false
+          errorState.value = { kind: 'session_changed' }
+        }
+        else {
+          savePendingCommentDraft(targetThreadKey, text, targetReplyTo)
+          currentUser.value = null
+          authRequiredByServer.value = true
+          errorState.value = { kind: 'auth' }
+        }
+      }
+      else {
+        const latestSession = readYunleBlogSession()
+        if (latestSession?.user) {
+          currentUser.value = latestSession.user
+          authRequiredByServer.value = false
+          errorState.value = { kind: 'session_changed' }
+        }
+        else {
+          savePendingCommentDraft(targetThreadKey, text, targetReplyTo)
+          authRequiredByServer.value = true
+          errorState.value = { kind: 'auth' }
+        }
+      }
+    }
+    else {
+      errorState.value = {
+        kind: 'submit',
+        detail: err instanceof CommentsApiError
+          ? err.message
+          : undefined,
+      }
     }
   }
   finally {
@@ -321,29 +564,58 @@ async function submitReport(item: CommentThreadItem) {
 }
 
 function startReply(item: CommentThreadItem) {
-  replyTo.value = item
+  if (effectiveReadonly.value)
+    return
+  replyTo.value = {
+    id: item.id,
+    authorDisplay: item.authorDisplay,
+  }
+  if (requiresLogin.value) {
+    errorState.value = { kind: 'auth' }
+    if (typeof document !== 'undefined')
+      document.getElementById('yunle-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return
+  }
   noticeState.value = null
 }
 
+let unsubscribeSession: (() => void) | null = null
+
 onMounted(() => {
   loadProfile()
+  currentUser.value = readYunleBlogSession()?.user ?? null
+  applyPendingDraft(threadKey.value)
+  unsubscribeSession = subscribeYunleSessionChange(() => syncCurrentUserFromStorage(false))
   void fetchThread(false)
   if (typeof document !== 'undefined') {
     document.addEventListener('pointerdown', handleDocumentPointerDown)
     document.addEventListener('keydown', handleDocumentKeydown)
   }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pageshow', handlePageShow)
+    window.addEventListener('storage', handleStorage)
+  }
 })
 
 onBeforeUnmount(() => {
+  unsubscribeSession?.()
+  unsubscribeSession = null
   if (typeof document !== 'undefined') {
     document.removeEventListener('pointerdown', handleDocumentPointerDown)
     document.removeEventListener('keydown', handleDocumentKeydown)
   }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pageshow', handlePageShow)
+    window.removeEventListener('storage', handleStorage)
+  }
 })
 
 watch(threadKey, () => {
+  policyResolved.value = false
+  authRequiredByServer.value = false
   replyTo.value = null
   reportingId.value = null
+  applyPendingDraft(threadKey.value)
   void fetchThread(false)
 })
 </script>
@@ -356,12 +628,86 @@ watch(threadKey, () => {
         <span class="yc-count" data-testid="yunle-comment-count">{{ approvedCount }}</span>
       </h3>
       <span class="yc-powered">
-        <span>{{ t('comments.powered_by_prefix') }}</span>{{ ' ' }}<strong>{{ t('comments.powered_by_name') }}</strong><template v-if="t('comments.powered_by_suffix')">{{ ' ' }}<span>{{ t('comments.powered_by_suffix') }}</span></template>
+        <span>{{ t('comments.powered_by_prefix') }}</span>{{ ' ' }}<component
+          :is="props.poweredByHref ? 'a' : 'span'"
+          class="yc-powered-brand"
+          :href="props.poweredByHref || undefined"
+          :target="props.poweredByHref ? '_blank' : undefined"
+          :rel="props.poweredByHref ? 'noopener noreferrer' : undefined"
+        >
+          <svg
+            class="yc-powered-mark"
+            width="16"
+            height="16"
+            viewBox="0 0 48 48"
+            fill="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <path :id="markBubbleId" d="M6 33.8c0-6.6 4.6-11 10.6-11 2 0 3.5.5 4.9 1.3 2.1-3.1 5.6-4.9 9.6-4.9 7.1 0 12.1 5.2 12.1 12.4v2.8c0 5.9-4 10.2-10 10.2H20.6c-3.1 3.7-8 6.4-11.8 6.8-1.3.1-1.8-1-.8-2.3 1.3-1.7 2.2-3.7 2.4-6-2.9-2-4.4-5.3-4.4-9.3" />
+              <mask :id="markMaskId">
+                <rect width="48" height="48" fill="#fff" />
+                <use :href="`#${markBubbleId}`" fill="#000" stroke="#000" stroke-width="5.6" stroke-linejoin="round" transform="matrix(.85 0 0 .85 -3.4 -3.1)" />
+              </mask>
+            </defs>
+            <g fill="currentColor">
+              <g :mask="`url(#${markMaskId})`">
+                <use :href="`#${markBubbleId}`" transform="matrix(-.64 0 0 .64 50.49 -5.82)" />
+              </g>
+              <use :href="`#${markBubbleId}`" transform="matrix(.85 0 0 .85 -3.4 -3.1)" />
+            </g>
+          </svg>
+          <strong>{{ t('comments.powered_by_name') }}</strong>
+        </component><template v-if="t('comments.powered_by_suffix')">{{ ' ' }}<span>{{ t('comments.powered_by_suffix') }}</span></template>
       </span>
     </header>
 
-    <form v-if="!readonlyMode" class="yc-composer" @submit.prevent="submitComment">
-      <div class="yc-meta-row">
+    <p v-if="effectiveReadonly" class="yc-notice">
+      {{ t('comments.readonly') }}
+    </p>
+
+    <div v-else-if="requiresLogin" class="yc-composer yc-auth-gate" data-auth-gate="true">
+      <div v-if="replyTo" class="yc-reply-banner yc-reply-banner--gate">
+        <span>{{ t('comments.replying_to') }} <strong>@{{ replyTo.authorDisplay }}</strong></span>
+        <button type="button" class="yc-link-btn" @click="replyTo = null">
+          {{ t('comments.cancel') }}
+        </button>
+      </div>
+      <div class="yc-auth-gate-row">
+        <p class="yc-auth-gate-text">
+          {{ t('comments.login_required_prompt') }}
+        </p>
+        <button
+          type="button"
+          class="yc-submit"
+          data-testid="yunle-login-btn"
+          :disabled="authLoading"
+          @click="handleLogin"
+        >
+          {{ authLoading ? t('comments.logging_in') : t('comments.login_action') }}
+        </button>
+      </div>
+    </div>
+
+    <form v-else-if="policyResolved" class="yc-composer" @submit.prevent="submitComment">
+      <div v-if="currentUser" class="yc-user-bar" data-testid="yunle-user-bar">
+        <div class="yc-user-info">
+          <img
+            v-if="currentUser.avatarUrl"
+            :src="currentUser.avatarUrl"
+            :alt="currentUser.displayName"
+            class="yc-user-avatar"
+          >
+          <div v-else class="yc-user-avatar yc-user-avatar--fallback">
+            {{ currentUser.displayName.slice(0, 1) }}
+          </div>
+          <span>{{ t('comments.commenting_as') }}<strong>{{ currentUser.displayName }}</strong></span>
+        </div>
+        <button type="button" class="yc-link-btn" data-testid="yunle-logout-btn" @click="handleLogout">
+          {{ t('comments.logout_action') }}
+        </button>
+      </div>
+      <div v-else class="yc-meta-row">
         <input v-model="nick" type="text" class="yc-input" :placeholder="t('comments.nick')" maxlength="50" autocomplete="nickname">
         <input v-model="email" type="email" class="yc-input" :placeholder="t('comments.email')" maxlength="200" autocomplete="email">
         <input v-model="website" type="url" class="yc-input" :placeholder="t('comments.website')" maxlength="200" autocomplete="url">
@@ -421,9 +767,6 @@ watch(threadKey, () => {
         </button>
       </div>
     </form>
-    <p v-else class="yc-notice">
-      {{ t('comments.readonly') }}
-    </p>
 
     <p v-if="noticeMessage" class="yc-notice yc-notice--ok" role="status">
       {{ noticeMessage }}
@@ -570,6 +913,84 @@ watch(threadKey, () => {
   gap: 0.25em;
   color: var(--va-c-text-3);
   font-size: 0.75rem;
+}
+
+.yc-powered-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.yc-powered-brand:hover {
+  color: #007aff;
+}
+
+:global(.dark .yunle-comments .yc-powered-brand:hover) {
+  color: #38bdf8;
+}
+
+.yc-powered-mark {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.yc-auth-gate {
+  gap: 0.75rem;
+}
+
+.yc-auth-gate-row {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.yc-reply-banner--gate {
+  width: 100%;
+}
+
+.yc-auth-gate-text {
+  margin: 0;
+  color: var(--va-c-text-2, var(--va-c-text-3));
+  font-size: 0.875rem;
+}
+
+.yc-user-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--va-c-text-3);
+}
+
+.yc-user-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.yc-user-avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.yc-user-avatar--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--va-c-primary, #0078e7) 16%, transparent);
+  color: var(--va-c-primary, #0078e7);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .yc-composer {
