@@ -147,6 +147,19 @@ const markMaskId = useId()
 const mdTipRef = ref<HTMLElement | null>(null)
 const mdTipOpen = ref(false)
 const mdTipPinned = ref(false)
+const failedAvatarUrls = ref<Set<string>>(new Set())
+
+function hasValidAvatar(url: string | null | undefined): url is string {
+  return Boolean(url && !failedAvatarUrls.value.has(url))
+}
+
+function markAvatarFailed(url: string | null | undefined) {
+  if (!url || failedAvatarUrls.value.has(url))
+    return
+  const next = new Set(failedAvatarUrls.value)
+  next.add(url)
+  failedAvatarUrls.value = next
+}
 
 function openMdTipOnHover() {
   if (!mdTipPinned.value)
@@ -598,6 +611,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  failedAvatarUrls.value = new Set()
   unsubscribeSession?.()
   unsubscribeSession = null
   if (typeof document !== 'undefined') {
@@ -693,10 +707,12 @@ watch(threadKey, () => {
       <div v-if="currentUser" class="yc-user-bar" data-testid="yunle-user-bar">
         <div class="yc-user-info">
           <img
-            v-if="currentUser.avatarUrl"
+            v-if="hasValidAvatar(currentUser.avatarUrl)"
             :src="currentUser.avatarUrl"
             :alt="currentUser.displayName"
             class="yc-user-avatar"
+            referrerpolicy="no-referrer"
+            @error="markAvatarFailed(currentUser.avatarUrl)"
           >
           <div v-else class="yc-user-avatar yc-user-avatar--fallback">
             {{ currentUser.displayName.slice(0, 1) }}
@@ -786,11 +802,13 @@ watch(threadKey, () => {
       <li v-for="item in comments" :key="item.id" class="yc-item" :data-comment-id="item.id">
         <div class="yc-item-main">
           <img
-            v-if="item.avatarUrl"
+            v-if="hasValidAvatar(item.avatarUrl)"
             :src="item.avatarUrl"
             :alt="item.authorDisplay"
             class="yc-avatar"
             loading="lazy"
+            referrerpolicy="no-referrer"
+            @error="markAvatarFailed(item.avatarUrl)"
           >
           <div v-else class="yc-avatar yc-avatar--fallback">
             {{ item.authorDisplay.slice(0, 1) }}
@@ -836,26 +854,43 @@ watch(threadKey, () => {
 
             <ul v-if="item.children.length > 0" class="yc-children">
               <li v-for="child in item.children" :key="child.id" class="yc-child" :data-comment-id="child.id">
-                <div class="yc-item-meta">
-                  <span class="yc-author">{{ child.authorDisplay }}</span>
-                  <span v-if="child.replyToSnapshot" class="yc-reply-to">{{ t('comments.reply_to') }} @{{ child.replyToSnapshot.authorDisplay }}</span>
-                  <time class="yc-time">{{ formatTime(child.createdAt) }}</time>
-                </div>
-                <div class="yc-content" v-html="child.contentHtml" />
-                <div v-if="child.status !== 'deleted'" class="yc-item-actions">
-                  <button
-                    type="button"
-                    class="yc-action-btn"
-                    :aria-label="`${t('comments.like')} (${child.likeCount})`"
-                    :aria-pressed="likedIds.has(child.id) ? 'true' : 'false'"
-                    :class="{ 'is-active': likedIds.has(child.id) }"
-                    @click="toggleLike(child)"
+                <div class="yc-child-main">
+                  <img
+                    v-if="hasValidAvatar(child.avatarUrl)"
+                    :src="child.avatarUrl"
+                    :alt="child.authorDisplay"
+                    class="yc-avatar yc-avatar--sm"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    @error="markAvatarFailed(child.avatarUrl)"
                   >
-                    👍 {{ child.likeCount }}
-                  </button>
-                  <button type="button" class="yc-action-btn" @click="startReply(child)">
-                    {{ t('comments.reply') }}
-                  </button>
+                  <div v-else class="yc-avatar yc-avatar--sm yc-avatar--fallback">
+                    {{ child.authorDisplay.slice(0, 1) }}
+                  </div>
+                  <div class="yc-body">
+                    <div class="yc-item-meta">
+                      <span class="yc-author">{{ child.authorDisplay }}</span>
+                      <span v-if="child.badge" class="yc-badge">{{ child.badge }}</span>
+                      <span v-if="child.replyToSnapshot" class="yc-reply-to">{{ t('comments.reply_to') }} @{{ child.replyToSnapshot.authorDisplay }}</span>
+                      <time class="yc-time">{{ formatTime(child.createdAt) }}</time>
+                    </div>
+                    <div class="yc-content" v-html="child.contentHtml" />
+                    <div v-if="child.status !== 'deleted'" class="yc-item-actions">
+                      <button
+                        type="button"
+                        class="yc-action-btn"
+                        :aria-label="`${t('comments.like')} (${child.likeCount})`"
+                        :aria-pressed="likedIds.has(child.id) ? 'true' : 'false'"
+                        :class="{ 'is-active': likedIds.has(child.id) }"
+                        @click="toggleLike(child)"
+                      >
+                        👍 {{ child.likeCount }}
+                      </button>
+                      <button type="button" class="yc-action-btn" @click="startReply(child)">
+                        {{ t('comments.reply') }}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </li>
             </ul>
@@ -1231,6 +1266,18 @@ watch(threadKey, () => {
   color: var(--va-c-primary, #0078e7);
   font-weight: 600;
   font-size: 0.875rem;
+}
+
+.yc-avatar--sm {
+  flex: 0 0 1.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.75rem;
+}
+
+.yc-child-main {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .yc-body {
