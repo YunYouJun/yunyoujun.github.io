@@ -4,6 +4,7 @@ import { useFrontmatter, useSiteConfig } from 'valaxy'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { hasPendingCommentDraft } from '../utils/yunle-auth'
 
 const AsyncYunleCommentThread = defineAsyncComponent(() => import('./YunleCommentThread.vue'))
 
@@ -176,12 +177,24 @@ watch([
   isProviderMounted.value = !enabled
 }, { flush: 'pre' })
 
+function shouldActivateImmediately(): boolean {
+  if (route.hash === '#yunle-comments')
+    return true
+  if (typeof window !== 'undefined' && window.location.hash === '#yunle-comments')
+    return true
+  return hasPendingCommentDraft(route.path || '/')
+}
+
 watch([
   shouldLazyMount,
   () => route.path,
+  () => route.hash,
 ], ([enabled]) => {
-  if (enabled)
+  if (enabled) {
     setupLazyObserver()
+    if (shouldActivateImmediately())
+      activateComments()
+  }
 }, { flush: 'post' })
 
 watch([
@@ -203,7 +216,7 @@ onMounted(() => {
   if (shouldLazyMount.value) {
     setupLazyObserver()
     trackCommentContentMount()
-    if (typeof window !== 'undefined' && window.location.hash === '#yunle-comments')
+    if (shouldActivateImmediately())
       activateComments()
   }
 })

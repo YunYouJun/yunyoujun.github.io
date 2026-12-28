@@ -297,15 +297,16 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
   test('loads real migrated historical comments and nested replies', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'domcontentloaded' })
+    const host = page.locator('#yunle-comments')
+    await host.scrollIntoViewIfNeeded()
     const section = page.locator('.yunle-comments')
-    await section.scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const aboutCount = Number(await page.getByTestId('yunle-comment-count').textContent())
     expect(aboutCount).toBeGreaterThanOrEqual(390)
     await expect(page.locator('.yc-item').first()).toBeVisible()
 
     await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
-    await section.scrollIntoViewIfNeeded()
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     await expect(page.getByTestId('yunle-comment-count')).toHaveText('159')
     await expect(page.locator('.yc-child').first()).toBeVisible()
@@ -323,8 +324,9 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
   test('posts a new comment, replies, likes, reports, and persists after reload', async ({ page }) => {
     const marker = `E2E-YUNLE-${Date.now()}`
     await page.goto('/about')
+    const host = page.locator('#yunle-comments')
+    await host.scrollIntoViewIfNeeded()
     const section = page.locator('.yunle-comments')
-    await section.scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const countBefore = Number(await page.getByTestId('yunle-comment-count').textContent())
 
@@ -402,7 +404,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
     // Reload and confirm persistence
     await page.reload()
-    await section.scrollIntoViewIfNeeded()
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const countAfter = Number(await page.getByTestId('yunle-comment-count').textContent())
     expect(countAfter).toBeGreaterThanOrEqual(countBefore + 2)
@@ -479,8 +481,8 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     })
 
     await page.goto('/about')
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     const section = page.locator('.yunle-comments')
-    await section.scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
 
     // Unauthenticated user_only state shows login gate and hides guest inputs
@@ -514,7 +516,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section.locator('.yc-item', { hasText: marker }).first()).toContainText('云游君测试')
 
     await page.reload()
-    await section.scrollIntoViewIfNeeded()
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     await expect(section.getByTestId('yunle-user-bar')).toContainText('云游君测试')
 
     // Verify dark mode hover color is scoped to the brand link and not leaked globally to .dark
@@ -561,8 +563,8 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     })
 
     await page.goto('/about')
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     const section = page.locator('.yunle-comments')
-    await section.scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     await section.locator('.yc-item').first().getByRole('button', { name: '回复' }).click()
     await section.locator('textarea.yc-textarea').fill('Draft kept on 401')
@@ -581,5 +583,121 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
       return rect.top < window.innerHeight && rect.bottom > 0
     })
     expect(inViewport).toBe(true)
+  })
+
+  test('activates lazy comments from header count link and supports hinted silent SSO with logout guard', async ({ page }) => {
+    test.skip(isLocalApi, 'Uses mocked authPolicy=user_only and auth.yunle.fun OAuth endpoints')
+    await page.unroute('https://api.yunle.fun/v1/comments/**')
+    await installStatefulCommentsMock(page, { authPolicy: 'user_only' })
+
+    // 1. Clicking header comment count activates lazy comments without scrolling manually first
+    await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
+    const countLink = page.locator('a.yunle-comment-count')
+    await expect(countLink).toBeVisible({ timeout: 12000 })
+    await countLink.click()
+    const lazyHost = page.locator('#yunle-comments.yun-comment-host')
+    await expect(lazyHost).toHaveAttribute('data-comment-activated', 'true', { timeout: 12000 })
+    await expect(lazyHost.locator('.yunle-comments')).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
+
+    // 2. Hinted silent SSO with unauthenticated IdP returns cleanly without error or loop
+    let idpLoggedIn = false
+    const authorizePrompts: Array<string | null> = []
+    await page.route('https://auth.yunle.fun/api/auth/**', async (route) => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const authCors = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      }
+      if (req.method() === 'OPTIONS')
+        return route.fulfill({ status: 204, headers: authCors })
+
+      if (url.pathname.endsWith('/oauth2/authorize')) {
+        authorizePrompts.push(url.searchParams.get('prompt'))
+        const callbackUrl = new URL(url.searchParams.get('redirect_uri') || '/')
+        callbackUrl.searchParams.set('state', url.searchParams.get('state') || '')
+        callbackUrl.searchParams.set('iss', 'https://auth.yunle.fun/api/auth')
+        if (idpLoggedIn)
+          callbackUrl.searchParams.set('code', 'mock-silent-code')
+        else
+          callbackUrl.searchParams.set('error', 'login_required')
+        return route.fulfill({
+          status: 302,
+          headers: {
+            Location: callbackUrl.toString(),
+          },
+        })
+      }
+
+      if (url.pathname.endsWith('/oauth2/token')) {
+        return route.fulfill({
+          status: 200,
+          headers: authCors,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            access_token: 'mock-silent-access-token',
+            token_type: 'Bearer',
+            expires_in: 300,
+          }),
+        })
+      }
+
+      if (url.pathname.endsWith('/oauth2/userinfo')) {
+        return route.fulfill({
+          status: 200,
+          headers: authCors,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            sub: 'silent-user-1',
+            name: '静默登录用户',
+            picture: null,
+            email: 'silent@example.com',
+          }),
+        })
+      }
+
+      return route.fulfill({ status: 404, headers: authCors })
+    })
+
+    await page.goto('/about?yunle_sso=1', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/about\/?$/)
+    await page.waitForFunction(() =>
+      location.pathname.replace(/\/+$/, '') === '/about'
+      && !location.search.includes('yunle_sso')
+      && !sessionStorage.getItem('yunle:blog-comments:oidc-tx')
+      && Boolean(document.querySelector('#app') && '__vue_app__' in document.querySelector('#app')!),
+    )
+    await expect(page.locator('.yc-callback-error')).toHaveCount(0)
+    expect(authorizePrompts).toEqual(['none'])
+
+    // 3. Authenticated IdP silently logs in when a new tab arrives with ?yunle_sso=1
+    idpLoggedIn = true
+    await page.evaluate(() => sessionStorage.clear())
+    await page.goto('/about?yunle_sso=1', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/about\/?$/)
+    await page.waitForFunction(() =>
+      location.pathname.replace(/\/+$/, '') === '/about'
+      && !location.search.includes('yunle_sso')
+      && Boolean(localStorage.getItem('yunle:blog-comments:session'))
+      && Boolean(document.querySelector('#app') && '__vue_app__' in document.querySelector('#app')!),
+    )
+    expect(authorizePrompts).toEqual(['none', 'none'])
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    const section = page.locator('.yunle-comments')
+    await expect(section.getByTestId('yunle-user-bar')).toContainText('静默登录用户', { timeout: 12000 })
+
+    // 4. Explicit logout prevents subsequent silent re-login even in a fresh tab
+    await section.getByTestId('yunle-logout-btn').click()
+    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    await page.evaluate(() => sessionStorage.clear())
+    await page.goto('/about?yunle_sso=1', { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() =>
+      location.pathname.replace(/\/+$/, '') === '/about'
+      && Boolean(document.querySelector('#app') && '__vue_app__' in document.querySelector('#app')!),
+    )
+    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible({ timeout: 12000 })
+    expect(authorizePrompts).toEqual(['none', 'none'])
   })
 })

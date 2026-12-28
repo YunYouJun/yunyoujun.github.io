@@ -6,6 +6,8 @@ export const YUNLE_AUTH_SCOPE = 'openid profile email offline_access'
 export const OIDC_TX_STORAGE_KEY = 'yunle:blog-comments:oidc-tx'
 export const BLOG_SESSION_STORAGE_KEY = 'yunle:blog-comments:session'
 export const PENDING_DRAFT_STORAGE_KEY = 'yunle:blog-comments:pending-draft'
+export const SILENT_SSO_ATTEMPTED_KEY = 'yunle:blog-comments:silent-sso-attempted'
+export const LOGGED_OUT_STORAGE_KEY = 'yunle:blog-comments:logged-out'
 
 const TRANSACTION_TTL_MS = 10 * 60_000
 const ACCESS_TOKEN_LEEWAY_MS = 30_000
@@ -17,6 +19,17 @@ const CALLBACK_QUERY_KEYS = [
   'error_description',
   'session_state',
 ] as const
+const SILENT_SSO_DISMISS_ERRORS = new Set([
+  'login_required',
+  'interaction_required',
+  'consent_required',
+  'account_selection_required',
+])
+const TRUSTED_SSO_REFERRER_HOSTS = new Set([
+  'yunle.fun',
+  'kotodama.yunyoujun.cn',
+  'kotodama.elpsy.cn',
+])
 
 export interface YunleBlogUser {
   sub: string
@@ -52,6 +65,7 @@ interface StoredOidcTransaction {
   state: string
   codeVerifier: string
   returnTo: string
+  silent?: boolean
   draftKey?: string
   draftContent?: string
   draftReplyTo?: PendingReplyTarget
@@ -125,14 +139,101 @@ async function derivePkceChallenge(verifier: string): Promise<string> {
   return encodeBase64Url(new Uint8Array(digest))
 }
 
-function normalizeReturnTo(raw: string | undefined): string {
+export function isTrustedSsoReferrer(rawReferrer: string): boolean {
+  const trimmed = rawReferrer.trim()
+  if (!trimmed)
+    return false
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:')
+      return false
+    const host = parsed.hostname.toLowerCase()
+    return TRUSTED_SSO_REFERRER_HOSTS.has(host) || host.endsWith('.yunle.fun')
+  }
+  catch {
+    return false
+  }
+}
+
+export function normalizeReturnTo(
+  raw: string | undefined,
+  options: { appendCommentsHash?: boolean } = {},
+): string {
+  const appendCommentsHash = options.appendCommentsHash !== false
+  const fallback = appendCommentsHash
+    ? '/#yunle-comments'
+    : '/'
   if (!raw)
-    return '/#yunle-comments'
+    return fallback
   const trimmed = raw.trim()
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\r') || trimmed.includes('\n'))
-    return '/#yunle-comments'
-  const withoutHash = trimmed.split('#')[0] || '/'
-  return `${withoutHash}#yunle-comments`
+    return fallback
+  try {
+    const parsed = new URL(trimmed, 'https://www.yunyoujun.cn')
+    parsed.searchParams.delete('yunle_sso')
+    const normalizedPath = parsed.pathname.replace(/\/+$/, '') || '/'
+    if (normalizedPath === '/auth/callback')
+      return fallback
+    const hash = appendCommentsHash
+      ? '#yunle-comments'
+      : parsed.hash
+    return `${parsed.pathname}${parsed.search}${hash}`
+  }
+  catch {
+    return fallback
+  }
+}
+
+export function shouldTriggerSilentYunleSso(env: {
+  pathname: string
+  search: string
+  referrer: string
+  isBeianMode: boolean
+  hasSession: boolean
+  explicitlyLoggedOut: boolean
+  alreadyAttempted: boolean
+}): boolean {
+  if (env.isBeianMode || env.hasSession || env.explicitlyLoggedOut || env.alreadyAttempted)
+    return false
+  const normalizedPath = env.pathname.replace(/\/+$/, '') || '/'
+  if (normalizedPath === '/auth/callback')
+    return false
+  const hasHintParam = new URLSearchParams(env.search).get('yunle_sso') === '1'
+  return hasHintParam || isTrustedSsoReferrer(env.referrer)
+}
+
+export function isYunleBlogExplicitlyLoggedOut(): boolean {
+  if (typeof window === 'undefined')
+    return false
+  try {
+    return window.localStorage.getItem(LOGGED_OUT_STORAGE_KEY) === '1'
+  }
+  catch {
+    return false
+  }
+}
+
+export function clearYunleBlogLoggedOut(): void {
+  if (typeof window === 'undefined')
+    return
+  try {
+    window.localStorage.removeItem(LOGGED_OUT_STORAGE_KEY)
+  }
+  catch {
+    // Ignore storage errors
+  }
+}
+
+export function markYunleBlogLoggedOut(): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(LOGGED_OUT_STORAGE_KEY, '1')
+    }
+    catch {
+      // Ignore storage errors
+    }
+  }
+  clearYunleBlogSession()
 }
 
 function scrubCallbackUrl(): void {
@@ -357,6 +458,24 @@ export function savePendingCommentDraft(
   }
 }
 
+export function hasPendingCommentDraft(threadKey: string): boolean {
+  if (typeof window === 'undefined' || !threadKey)
+    return false
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_DRAFT_STORAGE_KEY)
+    if (!raw)
+      return false
+    const draft = JSON.parse(raw) as Partial<PendingDraft>
+    if (draft.key !== threadKey)
+      return false
+    const hasContent = typeof draft.content === 'string' && draft.content.length > 0
+    return hasContent || Boolean(normalizeReplyTarget(draft.replyTo))
+  }
+  catch {
+    return false
+  }
+}
+
 export function consumePendingCommentDraft(threadKey: string): PendingCommentDraft | null {
   if (typeof window === 'undefined')
     return null
@@ -383,6 +502,7 @@ export function consumePendingCommentDraft(threadKey: string): PendingCommentDra
 
 export async function startYunleBlogLogin(options: {
   returnTo?: string
+  silent?: boolean
   draftKey?: string
   draftContent?: string
   draftReplyTo?: PendingReplyTarget | null
@@ -390,13 +510,22 @@ export async function startYunleBlogLogin(options: {
   if (typeof window === 'undefined')
     throw new Error('OIDC login requires a browser environment')
 
+  const silent = options.silent === true
+  if (silent)
+    window.sessionStorage.setItem(SILENT_SSO_ATTEMPTED_KEY, '1')
+  else
+    clearYunleBlogLoggedOut()
+
   const state = generateRandomBase64Url(32)
   const codeVerifier = generateRandomBase64Url(32)
   const codeChallenge = await derivePkceChallenge(codeVerifier)
   const redirectUri = `${window.location.origin}/auth/callback`
-  const returnTo = normalizeReturnTo(options.returnTo ?? window.location.pathname)
+  const returnTo = normalizeReturnTo(
+    options.returnTo ?? `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    { appendCommentsHash: !silent },
+  )
   const draftReplyTo = normalizeReplyTarget(options.draftReplyTo)
-  const hasDraft = Boolean(options.draftKey && (options.draftContent?.trim() || draftReplyTo))
+  const hasDraft = !silent && Boolean(options.draftKey && (options.draftContent?.trim() || draftReplyTo))
 
   const tx: StoredOidcTransaction = {
     v: 1,
@@ -408,6 +537,9 @@ export async function startYunleBlogLogin(options: {
     state,
     codeVerifier,
     returnTo,
+    ...(silent
+      ? { silent: true }
+      : {}),
     ...(hasDraft
       ? {
           draftKey: options.draftKey,
@@ -432,13 +564,46 @@ export async function startYunleBlogLogin(options: {
   authorizeUrl.searchParams.set('code_challenge', codeChallenge)
   authorizeUrl.searchParams.set('code_challenge_method', 'S256')
   authorizeUrl.searchParams.set('resource', YUNLE_API_RESOURCE)
+  if (silent)
+    authorizeUrl.searchParams.set('prompt', 'none')
 
   window.location.assign(authorizeUrl.toString())
 }
 
+export async function maybeStartSilentYunleSso(options: {
+  isBeianMode?: boolean
+} = {}): Promise<boolean> {
+  if (typeof window === 'undefined')
+    return false
+  try {
+    const alreadyAttempted = window.sessionStorage.getItem(SILENT_SSO_ATTEMPTED_KEY) === '1'
+    const shouldStart = shouldTriggerSilentYunleSso({
+      pathname: window.location.pathname,
+      search: window.location.search,
+      referrer: typeof document !== 'undefined'
+        ? document.referrer
+        : '',
+      isBeianMode: options.isBeianMode === true,
+      hasSession: Boolean(readYunleBlogSession()),
+      explicitlyLoggedOut: isYunleBlogExplicitlyLoggedOut(),
+      alreadyAttempted,
+    })
+    if (!shouldStart)
+      return false
+    await startYunleBlogLogin({
+      silent: true,
+      returnTo: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    })
+    return true
+  }
+  catch {
+    return false
+  }
+}
+
 export async function completeYunleBlogCallback(search = typeof window !== 'undefined'
   ? window.location.search
-  : ''): Promise<{ session: YunleBlogSession, returnTo: string }> {
+  : ''): Promise<{ session: YunleBlogSession | null, returnTo: string, silentDismissed?: boolean }> {
   const params = new URLSearchParams(search)
   const error = params.get('error')?.trim()
   const errorDescription = params.get('error_description')?.trim()
@@ -453,8 +618,22 @@ export async function completeYunleBlogCallback(search = typeof window !== 'unde
   if (typeof window !== 'undefined' && (now > (tx?.expiresAt ?? 0) || (state && tx && state === tx.state) || !tx))
     window.sessionStorage.removeItem(OIDC_TX_STORAGE_KEY)
 
-  if (error)
+  if (error) {
+    if (
+      tx?.silent === true
+      && Boolean(state && state === tx.state)
+      && now <= tx.expiresAt
+      && (!iss || iss.replace(/\/+$/, '') === tx.issuer.replace(/\/+$/, ''))
+      && SILENT_SSO_DISMISS_ERRORS.has(error)
+    ) {
+      return {
+        session: null,
+        returnTo: normalizeReturnTo(tx.returnTo, { appendCommentsHash: false }),
+        silentDismissed: true,
+      }
+    }
     throw new Error(errorDescription || error)
+  }
   if (!code)
     throw new Error('Missing authorization code')
   if (!tx)
@@ -545,6 +724,7 @@ export async function completeYunleBlogCallback(search = typeof window !== 'unde
     expiresAt: Date.now() + expiresInSec * 1000,
     user,
   }
+  clearYunleBlogLoggedOut()
   saveYunleBlogSession(session, { throwOnError: true })
 
   if (tx.draftKey && (tx.draftContent?.trim() || tx.draftReplyTo?.id))
@@ -552,7 +732,7 @@ export async function completeYunleBlogCallback(search = typeof window !== 'unde
 
   return {
     session,
-    returnTo: normalizeReturnTo(tx.returnTo),
+    returnTo: normalizeReturnTo(tx.returnTo, { appendCommentsHash: !tx.silent }),
   }
 }
 

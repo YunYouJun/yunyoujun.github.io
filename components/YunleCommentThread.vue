@@ -10,10 +10,10 @@ import { CommentsApiError, createSiteCommentsClient } from '../utils/comments-cl
 import {
   BLOG_SESSION_STORAGE_KEY,
   clearPendingCommentDraft,
-  clearYunleBlogSession,
   clearYunleBlogSessionIfMatches,
   consumePendingCommentDraft,
   getValidYunleAccessToken,
+  markYunleBlogLoggedOut,
   readYunleBlogSession,
   resolveYunleAccessToken,
   savePendingCommentDraft,
@@ -276,6 +276,11 @@ function handleStorage(event: StorageEvent) {
     syncCurrentUserFromStorage(true)
 }
 
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible')
+    syncCurrentUserFromStorage(true)
+}
+
 async function fetchThread(append = false) {
   const targetKey = threadKey.value
   const requestCursor = append ? nextCursor.value : null
@@ -379,7 +384,7 @@ async function handleLogin() {
 }
 
 function handleLogout() {
-  clearYunleBlogSession()
+  markYunleBlogLoggedOut()
   currentUser.value = null
   replyTo.value = null
   noticeState.value = null
@@ -603,6 +608,7 @@ onMounted(() => {
   if (typeof document !== 'undefined') {
     document.addEventListener('pointerdown', handleDocumentPointerDown)
     document.addEventListener('keydown', handleDocumentKeydown)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('pageshow', handlePageShow)
@@ -617,6 +623,7 @@ onBeforeUnmount(() => {
   if (typeof document !== 'undefined') {
     document.removeEventListener('pointerdown', handleDocumentPointerDown)
     document.removeEventListener('keydown', handleDocumentKeydown)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
   }
   if (typeof window !== 'undefined') {
     window.removeEventListener('pageshow', handlePageShow)
