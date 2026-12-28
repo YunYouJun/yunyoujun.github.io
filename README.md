@@ -35,7 +35,7 @@ sh backup.sh
 # sh backup.sh 'change info'
 ```
 
-- [Comment | Waline](https://waline.yunyoujun.cn/ui/)
+- [Comment | 云言 (Kotodama)](https://kotodama.yunyoujun.cn/)
 
 ## BackUp
 
