@@ -104,3 +104,55 @@
     animation: none;
   }
 }
+
+/* Prevent long post titles in the Nimbo navbar from overflowing into side action buttons. */
+.yun-nav-menu.is-nimbo-nav {
+  gap: 0.5rem;
+
+  > :nth-child(2) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .nav-menu-title-container {
+    min-width: 0;
+    max-width: 100%;
+
+    > span {
+      max-width: 100%;
+    }
+  }
+
+  .nav-menu-post-title {
+    min-width: 0;
+    max-width: 100%;
+
+    > div {
+      min-width: 0;
+      max-width: 100%;
+      align-items: center;
+
+      > :not(span) {
+        flex-shrink: 0;
+      }
+
+      > span {
+        min-width: 0;
+      }
+    }
+
+    > span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  @media (width < 640px) {
+    > :first-child,
+    > :last-child {
+      flex: 0 0 auto;
+    }
+  }
+}
