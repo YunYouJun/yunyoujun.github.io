@@ -10,6 +10,9 @@ export default defineAppSetup(({ app, isClient, router }) => {
   let lastPath: string | undefined
 
   function trackView({ path, fullPath, name }: Pick<typeof router.currentRoute.value, 'path' | 'fullPath' | 'name'>) {
+    const normalizedPath = path.replace(/\/+$/, '') || '/'
+    if (normalizedPath === '/auth/callback')
+      return
     if (lastPath === path)
       return
 

@@ -203,6 +203,8 @@ onMounted(() => {
   if (shouldLazyMount.value) {
     setupLazyObserver()
     trackCommentContentMount()
+    if (typeof window !== 'undefined' && window.location.hash === '#yunle-comments')
+      activateComments()
   }
 })
 
@@ -225,6 +227,7 @@ onBeforeUnmount(() => {
     :class="{ 'is-unloaded': shouldLazyMount && (!isActivated || !isProviderMounted) }"
   >
     <div
+      id="yunle-comments"
       :ref="shouldLazyMount ? setCommentHostRef : undefined"
       :class="shouldLazyMount ? 'yun-comment-host' : 'w-full'"
       :tabindex="shouldLazyMount ? -1 : undefined"
