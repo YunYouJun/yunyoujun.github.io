@@ -304,3 +304,61 @@ test('cook-app interactive components work end-to-end across desktop, mobile, an
   expect(consoleErrors).toEqual([])
   expect(pageErrors).toEqual([])
 })
+
+test('nimbo navbar post title truncates cleanly without overlapping action buttons', async ({ page }) => {
+  await page.goto('/posts/cook-app', { waitUntil: 'domcontentloaded' })
+  await waitForHydration(page)
+
+  const measureNav = async () => {
+    await page.evaluate(() => window.scrollTo(0, 600))
+    const postTitle = page.locator('.yun-nav-menu.is-nimbo-nav .nav-menu-post-title')
+    await expect(postTitle).toBeVisible()
+    await page.waitForTimeout(350)
+
+    return page.evaluate(() => {
+      const nav = document.querySelector('.yun-nav-menu.is-nimbo-nav')!
+      const [leftGroup, centerGroup, rightGroup] = Array.from(nav.children) as HTMLElement[]
+      const titleSpan = nav.querySelector('.nav-menu-post-title > div > span') as HTMLElement
+      const visibleRects = (group: HTMLElement) =>
+        Array.from(group.querySelectorAll('button, a'))
+          .map(el => el.getBoundingClientRect())
+          .filter(rect => rect.width > 0 && rect.height > 0)
+
+      const leftRects = visibleRects(leftGroup)
+      const rightRects = visibleRects(rightGroup)
+      const centerRect = centerGroup.getBoundingClientRect()
+      const titleRect = titleSpan.getBoundingClientRect()
+
+      return {
+        viewportWidth: window.innerWidth,
+        maxLeftBtnRight: Math.max(...leftRects.map(r => r.right)),
+        minRightBtnLeft: Math.min(...rightRects.map(r => r.left)),
+        centerLeft: centerRect.left,
+        centerRight: centerRect.right,
+        centerMidX: (centerRect.left + centerRect.right) / 2,
+        titleLeft: titleRect.left,
+        titleRight: titleRect.right,
+        titleScrollWidth: titleSpan.scrollWidth,
+        titleClientWidth: titleSpan.clientWidth,
+      }
+    })
+  }
+
+  const m = await measureNav()
+  expect(m.titleLeft).toBeGreaterThanOrEqual(m.maxLeftBtnRight)
+  expect(m.titleRight).toBeLessThanOrEqual(m.minRightBtnLeft)
+  expect(m.titleLeft).toBeGreaterThanOrEqual(m.centerLeft - 1)
+  expect(m.titleRight).toBeLessThanOrEqual(m.centerRight + 1)
+
+  if (m.viewportWidth < 640) {
+    expect(m.titleScrollWidth).toBeGreaterThan(m.titleClientWidth)
+    expect(Math.abs(m.centerMidX - m.viewportWidth / 2)).toBeLessThanOrEqual(2)
+
+    await page.setViewportSize({ width: 320, height: 568 })
+    const narrow = await measureNav()
+    expect(narrow.titleLeft).toBeGreaterThanOrEqual(narrow.maxLeftBtnRight)
+    expect(narrow.titleRight).toBeLessThanOrEqual(narrow.minRightBtnLeft)
+    expect(narrow.titleLeft).toBeGreaterThanOrEqual(narrow.centerLeft - 1)
+    expect(narrow.titleRight).toBeLessThanOrEqual(narrow.centerRight + 1)
+  }
+})
