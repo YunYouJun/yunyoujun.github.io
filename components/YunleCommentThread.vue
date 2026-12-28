@@ -18,8 +18,36 @@ const threadKey = computed(() => route.path || '/')
 const loading = ref(true)
 const loadingMore = ref(false)
 const submitting = ref(false)
-const errorMessage = ref('')
-const noticeMessage = ref('')
+type NoticeKey = 'comments.submitted_waiting' | 'comments.submitted_success' | 'comments.report_success'
+type ErrorKind = 'load' | 'submit' | 'like' | 'report'
+const noticeState = ref<NoticeKey | null>(null)
+const errorState = ref<{ kind: ErrorKind, detail?: string } | null>(null)
+const noticeMessage = computed(() => (noticeState.value
+  ? t(noticeState.value)
+  : ''))
+const errorMessage = computed(() => {
+  const state = errorState.value
+  if (!state)
+    return ''
+  if (state.kind === 'load') {
+    return state.detail
+      ? t('comments.load_error', { message: state.detail })
+      : t('comments.load_error_fallback')
+  }
+  if (state.kind === 'submit') {
+    return state.detail
+      ? t('comments.submit_error', { message: state.detail })
+      : t('comments.submit_error_fallback')
+  }
+  if (state.kind === 'like') {
+    return state.detail
+      ? t('comments.like_error', { message: state.detail })
+      : t('comments.like_error_fallback')
+  }
+  return state.detail
+    ? t('comments.report_error', { message: state.detail })
+    : t('comments.report_error_fallback')
+})
 const readonlyMode = ref(false)
 const approvedCount = ref(0)
 const comments = ref<CommentThreadItem[]>([])
@@ -168,7 +196,7 @@ async function fetchThread(append = false) {
     loadingMore.value = true
   else
     loading.value = true
-  errorMessage.value = ''
+  errorState.value = null
 
   try {
     const res = await client.resolveThread(threadKey.value, {
@@ -194,9 +222,12 @@ async function fetchThread(append = false) {
     likedIds.value = nextLiked
   }
   catch (err) {
-    errorMessage.value = err instanceof CommentsApiError
-      ? t('comments.load_error', { message: err.message })
-      : t('comments.load_error_fallback')
+    errorState.value = {
+      kind: 'load',
+      detail: err instanceof CommentsApiError
+        ? err.message
+        : undefined,
+    }
   }
   finally {
     loading.value = false
@@ -209,8 +240,8 @@ async function submitComment() {
   if (!text || submitting.value || readonlyMode.value)
     return
   submitting.value = true
-  errorMessage.value = ''
-  noticeMessage.value = ''
+  errorState.value = null
+  noticeState.value = null
   saveProfile()
 
   try {
@@ -231,17 +262,20 @@ async function submitComment() {
     contentMd.value = ''
     replyTo.value = null
     if (res.comment.status === 'waiting') {
-      noticeMessage.value = t('comments.submitted_waiting')
+      noticeState.value = 'comments.submitted_waiting'
     }
     else {
-      noticeMessage.value = t('comments.submitted_success')
+      noticeState.value = 'comments.submitted_success'
       await fetchThread(false)
     }
   }
   catch (err) {
-    errorMessage.value = err instanceof CommentsApiError
-      ? t('comments.submit_error', { message: err.message })
-      : t('comments.submit_error_fallback')
+    errorState.value = {
+      kind: 'submit',
+      detail: err instanceof CommentsApiError
+        ? err.message
+        : undefined,
+    }
   }
   finally {
     submitting.value = false
@@ -260,9 +294,12 @@ async function toggleLike(item: CommentThreadItem) {
     likedIds.value = next
   }
   catch (err) {
-    errorMessage.value = err instanceof CommentsApiError
-      ? t('comments.like_error', { message: err.message })
-      : t('comments.like_error_fallback')
+    errorState.value = {
+      kind: 'like',
+      detail: err instanceof CommentsApiError
+        ? err.message
+        : undefined,
+    }
   }
 }
 
@@ -271,18 +308,21 @@ async function submitReport(item: CommentThreadItem) {
     await client.createReport(item.id, reportReason.value, reportDetail.value.trim() || undefined)
     reportingId.value = null
     reportDetail.value = ''
-    noticeMessage.value = t('comments.report_success')
+    noticeState.value = 'comments.report_success'
   }
   catch (err) {
-    errorMessage.value = err instanceof CommentsApiError
-      ? t('comments.report_error', { message: err.message })
-      : t('comments.report_error_fallback')
+    errorState.value = {
+      kind: 'report',
+      detail: err instanceof CommentsApiError
+        ? err.message
+        : undefined,
+    }
   }
 }
 
 function startReply(item: CommentThreadItem) {
   replyTo.value = item
-  noticeMessage.value = ''
+  noticeState.value = null
 }
 
 onMounted(() => {
@@ -316,7 +356,7 @@ watch(threadKey, () => {
         <span class="yc-count" data-testid="yunle-comment-count">{{ approvedCount }}</span>
       </h3>
       <span class="yc-powered">
-        {{ t('comments.powered_by_prefix') }} <strong>{{ t('comments.powered_by_name') }}</strong><template v-if="t('comments.powered_by_suffix')"> {{ t('comments.powered_by_suffix') }}</template>
+        <span>{{ t('comments.powered_by_prefix') }}</span>{{ ' ' }}<strong>{{ t('comments.powered_by_name') }}</strong><template v-if="t('comments.powered_by_suffix')">{{ ' ' }}<span>{{ t('comments.powered_by_suffix') }}</span></template>
       </span>
     </header>
 
@@ -424,7 +464,8 @@ watch(threadKey, () => {
               <button
                 type="button"
                 class="yc-action-btn"
-                :aria-label="t('comments.like')"
+                :aria-label="`${t('comments.like')} (${item.likeCount})`"
+                :aria-pressed="likedIds.has(item.id) ? 'true' : 'false'"
                 :class="{ 'is-active': likedIds.has(item.id) }"
                 @click="toggleLike(item)"
               >
@@ -462,7 +503,8 @@ watch(threadKey, () => {
                   <button
                     type="button"
                     class="yc-action-btn"
-                    :aria-label="t('comments.like')"
+                    :aria-label="`${t('comments.like')} (${child.likeCount})`"
+                    :aria-pressed="likedIds.has(child.id) ? 'true' : 'false'"
                     :class="{ 'is-active': likedIds.has(child.id) }"
                     @click="toggleLike(child)"
                   >
@@ -523,6 +565,9 @@ watch(threadKey, () => {
 }
 
 .yc-powered {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   color: var(--va-c-text-3);
   font-size: 0.75rem;
 }
@@ -638,6 +683,15 @@ watch(threadKey, () => {
   color: var(--va-c-text);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
   font-size: 0.75rem;
+}
+
+.yc-md-tip-popover::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 0.65rem;
 }
 
 .yc-md-tip-title {
