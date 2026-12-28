@@ -1,10 +1,273 @@
+import type { Page } from '@playwright/test'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 
-const isYunleMode = process.env.VITE_COMMENTS_PROVIDER === 'yunle'
+const isYunleMode = process.env.VITE_COMMENTS_PROVIDER !== 'waline'
+const isLocalApi = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/.test(process.env.VITE_COMMENTS_API_BASE || '')
+
+interface MockCommentNode {
+  id: string
+  rootId: string | null
+  parentId: string | null
+  authorType: 'guest' | 'yunlefun_user'
+  authorDisplay: string
+  contentHtml: string
+  status: 'approved'
+  isPinned: boolean
+  likeCount: number
+  createdAt: string
+  replyToSnapshot?: { authorDisplay: string }
+  children: MockCommentNode[]
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
+async function installStatefulCommentsMock(page: Page) {
+  const threads = new Map<string, { approvedCount: number, comments: MockCommentNode[] }>([
+    [
+      '/about',
+      {
+        approvedCount: 390,
+        comments: [
+          {
+            id: 'mock-about-1',
+            rootId: null,
+            parentId: null,
+            authorType: 'guest',
+            authorDisplay: '历史读者',
+            contentHtml: '<p>来自 LeanCloud 迁移的留言</p>',
+            status: 'approved',
+            isPinned: false,
+            likeCount: 2,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            children: [],
+          },
+        ],
+      },
+    ],
+    [
+      '/posts/how-to-build-your-site',
+      {
+        approvedCount: 159,
+        comments: [
+          {
+            id: 'mock-guide-1',
+            rootId: null,
+            parentId: null,
+            authorType: 'guest',
+            authorDisplay: '建站读者',
+            contentHtml: '<p>教程非常清晰</p>',
+            status: 'approved',
+            isPinned: false,
+            likeCount: 1,
+            createdAt: '2026-11-20T08:00:00.000Z',
+            children: [
+              {
+                id: 'mock-guide-1-r1',
+                rootId: 'mock-guide-1',
+                parentId: 'mock-guide-1',
+                authorType: 'yunlefun_user',
+                authorDisplay: '云游君',
+                replyToSnapshot: { authorDisplay: '建站读者' },
+                contentHtml: '<p>感谢支持！</p>',
+                status: 'approved',
+                isPinned: false,
+                likeCount: 0,
+                createdAt: '2026-11-20T09:00:00.000Z',
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  ])
+  const liked = new Set<string>()
+  let nextSeq = 1
+
+  await page.route('https://api.yunle.fun/v1/comments/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const path = url.pathname
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    }
+
+    if (req.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: corsHeaders })
+    }
+
+    if (path.endsWith('/threads/resolve')) {
+      const key = (url.searchParams.get('key') || '/').replace(/\/+$/, '') || '/'
+      const data = threads.get(key) ?? { approvedCount: 0, comments: [] }
+      const myComments: Record<string, string[]> = {}
+      for (const id of liked)
+        myComments[id] = ['like']
+
+      return route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          spaceKey: 'blog:yunyoujun',
+          canonicalKey: key,
+          resolvedFromAlias: false,
+          readonlyMode: false,
+          thread: {
+            id: `thread-${key}`,
+            canonicalKey: key,
+            title: key,
+            status: 'open',
+            approvedCount: data.approvedCount,
+            viewCount: 100,
+            reactionCounts: {},
+          },
+          comments: data.comments,
+          nextCursor: null,
+          myReactions: { thread: [], comments: myComments },
+        }),
+      })
+    }
+
+    if (path.endsWith('/threads/summary')) {
+      const keys = (url.searchParams.get('keys') || '').split(',').filter(Boolean)
+      return route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          spaceKey: 'blog:yunyoujun',
+          items: keys.map(k => ({
+            canonicalKey: k,
+            approvedCount: threads.get(k)?.approvedCount ?? 0,
+            viewCount: 100,
+          })),
+        }),
+      })
+    }
+
+    if (req.method() === 'POST' && path.endsWith('/comments')) {
+      const body = req.postDataJSON() as {
+        threadKey?: string
+        parentId?: string | null
+        nick?: string
+        contentMd?: string
+      }
+      const key = (body.threadKey || '/').replace(/\/+$/, '') || '/'
+      let bucket = threads.get(key)
+      if (!bucket) {
+        bucket = { approvedCount: 0, comments: [] }
+        threads.set(key, bucket)
+      }
+      const id = `mock-new-${nextSeq++}`
+      const node: MockCommentNode = {
+        id,
+        rootId: body.parentId ?? null,
+        parentId: body.parentId ?? null,
+        authorType: 'guest',
+        authorDisplay: body.nick || '匿名',
+        contentHtml: `<p>${escapeHtml(body.contentMd || '')}</p>`,
+        status: 'approved',
+        isPinned: false,
+        likeCount: 0,
+        createdAt: new Date().toISOString(),
+        children: [],
+      }
+      if (body.parentId) {
+        const parent = bucket.comments.find(c => c.id === body.parentId)
+        if (parent) {
+          node.replyToSnapshot = { authorDisplay: parent.authorDisplay }
+          parent.children.push(node)
+        }
+      }
+      else {
+        bucket.comments.unshift(node)
+      }
+      bucket.approvedCount += 1
+      return route.fulfill({
+        status: 201,
+        headers: corsHeaders,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          comment: {
+            ...node,
+            threadId: `thread-${key}`,
+            canonicalKey: key,
+          },
+        }),
+      })
+    }
+
+    if (req.method() === 'POST' && path.endsWith('/reactions')) {
+      const body = req.postDataJSON() as { targetId: string }
+      const active = !liked.has(body.targetId)
+      if (active)
+        liked.add(body.targetId)
+      else
+        liked.delete(body.targetId)
+      let count = 0
+      for (const bucket of threads.values()) {
+        for (const item of bucket.comments) {
+          if (item.id === body.targetId) {
+            item.likeCount += active
+              ? 1
+              : -1
+            count = item.likeCount
+          }
+          for (const child of item.children) {
+            if (child.id === body.targetId) {
+              child.likeCount += active
+                ? 1
+                : -1
+              count = child.likeCount
+            }
+          }
+        }
+      }
+      return route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          active,
+          count,
+          reactionCounts: { like: count },
+        }),
+      })
+    }
+
+    if (req.method() === 'POST' && path.endsWith('/reports')) {
+      return route.fulfill({
+        status: 201,
+        headers: corsHeaders,
+        contentType: 'application/json',
+        body: JSON.stringify({ reportId: `mock-report-${nextSeq++}`, status: 'open', created: true }),
+      })
+    }
+
+    return route.fulfill({
+      status: 200,
+      headers: corsHeaders,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true }),
+    })
+  })
+}
 
 test.describe('云言 (Yunle Comments) end-to-end integration', () => {
-  test.skip(!isYunleMode, 'Runs when built with VITE_COMMENTS_PROVIDER=yunle')
+  test.skip(!isYunleMode, 'Runs when Yunle Comments is enabled (default or VITE_COMMENTS_PROVIDER=yunle)')
+
+  test.beforeEach(async ({ page }) => {
+    if (!isLocalApi)
+      await installStatefulCommentsMock(page)
+  })
 
   test('loads real migrated historical comments and nested replies', async ({ page }) => {
     await page.goto('/about')

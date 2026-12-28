@@ -8,7 +8,7 @@ import { addonGirls } from 'valaxy-addon-girls'
 import { addonWaline } from 'valaxy-addon-waline'
 import { isBeianMode } from './config/beian'
 
-const useYunleComments = process.env.VITE_COMMENTS_PROVIDER === 'yunle'
+const useYunleComments = process.env.VITE_COMMENTS_PROVIDER !== 'waline'
 const yunleCommentSectionPath = fileURLToPath(new URL('./components/YunleCommentSection.vue', import.meta.url))
 
 const safelist = [

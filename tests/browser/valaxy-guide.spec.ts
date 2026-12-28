@@ -28,6 +28,28 @@ const isTutorialDraft = Boolean(frontmatterMatch && /^draft:\s*true\b/m.test(fro
 test.beforeEach(async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({ contentType: 'font/woff2', body: '' }))
+  await page.route('https://api.yunle.fun/v1/comments/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/threads/summary')) {
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ spaceKey: 'blog:yunyoujun', items: [] }),
+      })
+    }
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        spaceKey: 'blog:yunyoujun',
+        canonicalKey: '/',
+        resolvedFromAlias: false,
+        readonlyMode: false,
+        thread: null,
+        comments: [],
+        nextCursor: null,
+        myReactions: { thread: [], comments: {} },
+      }),
+    })
+  })
   await page.route('https://waline.yunyoujun.cn/**', (route) => {
     const url = route.request().url()
     if (url.includes('/api/comment') && url.includes('type=count')) {
@@ -112,6 +134,26 @@ test('tutorial guide components render and work end-to-end without console error
     }
     return route.fallback()
   })
+  await page.route('https://api.yunle.fun/v1/comments/**', (route) => {
+    const url = route.request().url()
+    if (url.includes('/threads/summary')) {
+      commentCountRequests += 1
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          spaceKey: 'blog:yunyoujun',
+          items: [
+            {
+              canonicalKey: '/posts/build-your-site-with-valaxy',
+              approvedCount: 7,
+              viewCount: 100,
+            },
+          ],
+        }),
+      })
+    }
+    return route.fallback()
+  })
 
   page.on('request', (req) => {
     requestedUrls.push(req.url())
@@ -160,11 +202,11 @@ test('tutorial guide components render and work end-to-end without console error
   await expect(page.locator('.vg-feedback')).toHaveCount(0)
   await expect(page.locator('.yun-comment [data-comment-activated="true"]')).toHaveCount(0)
   await expect(page.locator('.yun-comment .wl-panel')).toHaveCount(0)
-  await expect(page.locator('.waline-comment-count')).toHaveText('7', { timeout: 12000 })
+  await expect(page.locator('.waline-comment-count, .yunle-comment-count').first()).toHaveText(/^7(?:\s*条评论)?$/, { timeout: 12000 })
   expect(commentCountRequests).toBe(1)
   await expect(page.locator('[data-lazy-component="ValaxyGuideHostMatrix"]')).toContainText('netlify.toml')
   await expect(page.locator('[data-lazy-component="ValaxyGuideFeedback"] a[href="https://github.com/YunYouJun/valaxy/discussions"]')).toBeAttached()
-  expect(requestedUrls.some(url => /ValaxyGuideMcpCheck|ValaxyWritingFlow|YunWaline/.test(url))).toBe(false)
+  expect(requestedUrls.some(url => /ValaxyGuideMcpCheck|ValaxyWritingFlow|YunWaline|YunleCommentThread/.test(url))).toBe(false)
   const coverSvgBox = await pageCover.locator('.vg-cover-svg').boundingBox()
   expect(coverSvgBox?.width).toBeGreaterThan(200)
   expect(coverSvgBox?.height).toBeGreaterThan(100)
@@ -578,11 +620,11 @@ test('tutorial guide components render and work end-to-end without console error
   await flagBtn.scrollIntoViewIfNeeded()
   await flagBtn.click()
   await expect(commentSection.locator('[data-comment-activated="true"]')).toBeVisible({ timeout: 12000 })
-  await expect.poll(() => requestedUrls.some(url => /YunWaline/.test(url))).toBe(true)
+  await expect.poll(() => requestedUrls.some(url => /YunWaline|YunleCommentThread/.test(url))).toBe(true)
   const commentTextarea = commentSection.locator('textarea.wl-editor, textarea').first()
   await expect(commentTextarea).toBeVisible({ timeout: 12000 })
   await expect(commentTextarea).toBeFocused({ timeout: 12000 })
-  await expect(page.locator('.waline-comment-count')).toHaveText('7')
+  await expect(page.locator('.waline-comment-count, .yunle-comment-count').first()).toHaveText(/^7(?:\s*条评论)?$/)
   expect(commentCountRequests).toBe(countRequestsBeforeActivate)
 
   expect(consoleErrors).toEqual([])
@@ -798,7 +840,7 @@ test('non-opt-in posts keep eager comments without lazy placeholder', async ({ p
   await expect(commentSection).toBeAttached()
   await expect(commentSection.locator('.yun-comment-host')).toHaveCount(0)
   await expect(commentSection.locator('.yun-comment-placeholder')).toHaveCount(0)
-  await expect(commentSection.locator('textarea.wl-editor, .wl-panel').first()).toBeVisible({ timeout: 12000 })
+  await expect(commentSection.locator('textarea.wl-editor, .wl-panel, textarea.yc-textarea, .yunle-comments').first()).toBeVisible({ timeout: 12000 })
 })
 
 test.describe('lazy loading and comment focus state machine', () => {
@@ -1069,7 +1111,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
@@ -1112,7 +1154,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
@@ -1162,7 +1204,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
@@ -1228,7 +1270,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
@@ -1293,7 +1335,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
@@ -1355,7 +1397,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
@@ -1519,7 +1561,7 @@ test.describe('lazy loading and comment focus state machine', () => {
       markWalineRequested = resolve
     })
 
-    await page.route('**/assets/YunWaline*.js', async (route) => {
+    await page.route(/\/assets\/(?:YunWaline|YunleCommentThread)[^/]*\.js/, async (route) => {
       markWalineRequested()
       await walineGate
       await route.continue()
