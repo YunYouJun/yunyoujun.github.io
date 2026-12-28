@@ -294,9 +294,23 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     const countBefore = Number(await page.getByTestId('yunle-comment-count').textContent())
 
     // Post new root comment
+    const submitBtn = section.locator('button.yc-submit[type="submit"]')
+    await expect(submitBtn).toHaveText('发表')
+    await expect(submitBtn).toHaveCSS('white-space', 'nowrap')
+
+    // Markdown tip is hidden by default and opens on click
+    const mdTipTrigger = section.locator('.yc-md-tip-trigger')
+    const mdTipPopover = section.locator('.yc-md-tip-popover')
+    await expect(mdTipPopover).toBeHidden()
+    await mdTipTrigger.click()
+    await expect(mdTipPopover).toBeVisible()
+    await expect(mdTipPopover).toContainText('**bold**')
+    await mdTipTrigger.click()
+    await expect(mdTipPopover).toBeHidden()
+
     await section.locator('input[placeholder*="昵称"]').fill('E2E测试')
     await section.locator('textarea.yc-textarea').fill(`Hello **云言** ${marker}`)
-    await section.getByRole('button', { name: '发表评论' }).click()
+    await submitBtn.click()
     await expect(section.locator('.yc-notice--ok')).toContainText('评论发布成功')
 
     const createdItem = section.locator('.yc-item', { hasText: marker }).first()
@@ -310,8 +324,9 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     // Reply to the comment
     await createdItem.getByRole('button', { name: '回复' }).click()
     await expect(section.locator('.yc-reply-banner')).toContainText('E2E测试')
+    await expect(submitBtn).toHaveText('回复')
     await section.locator('textarea.yc-textarea').fill(`REPLY-${marker}`)
-    await section.getByRole('button', { name: '发送回复' }).click()
+    await submitBtn.click()
     await expect(createdItem.locator('.yc-child', { hasText: `REPLY-${marker}` })).toBeVisible({ timeout: 10000 })
 
     // Report the comment

@@ -14,3 +14,54 @@ tab:
   sponsor_list: 经济赞助
   other_sponsors: 其他赞助
   expense: 当前支出
+
+comments:
+  count: '{count} 条评论'
+  title: 评论
+  powered_by_prefix: 由
+  powered_by_name: 云言
+  powered_by_suffix: 提供支持
+  nick: 昵称（选填）
+  email: 邮箱（选填，用于头像和回复通知）
+  website: 网站（选填）
+  replying_to: 正在回复
+  cancel: 取消
+  placeholder: 写下你的想法，支持 Markdown 语法...
+  markdown_tip_label: Markdown
+  markdown_tip_title: Markdown 语法
+  markdown_tip_bold: 粗体
+  markdown_tip_italic: 斜体
+  markdown_tip_code: 行内代码
+  markdown_tip_quote: 引用
+  markdown_tip_link: 链接
+  submit: 发表
+  submit_reply: 回复
+  submitting: 发送中...
+  readonly: 当前空间处于只读模式，暂不开放新评论。
+  loading: 正在加载评论...
+  empty: 还没有评论，来说第一句吧。
+  pinned: 置顶
+  like: 点赞
+  reply: 回复
+  report: 举报
+  reply_to: 回复
+  report_detail: 补充说明（选填）
+  submit_report: 提交举报
+  load_more: 加载更多评论
+  loading_more: 加载中...
+  submitted_waiting: 评论已提交，正在等待审核通过后展示。
+  submitted_success: 评论发布成功！
+  report_success: 已收到你的举报，感谢共同维护讨论环境。
+  load_error: '评论加载失败：{message}'
+  load_error_fallback: 评论服务暂时不可用，请稍后重试。
+  submit_error: '发布失败：{message}'
+  submit_error_fallback: 发布失败，请稍后重试。
+  like_error: '操作失败：{message}'
+  like_error_fallback: 点赞失败，请稍后重试。
+  report_error: '举报失败：{message}'
+  report_error_fallback: 举报失败，请稍后重试。
+  reason_spam: 垃圾广告
+  reason_harassment: 骚扰/人身攻击
+  reason_illegal: 违法违规
+  reason_nsfw: 不当内容
+  reason_other: 其他

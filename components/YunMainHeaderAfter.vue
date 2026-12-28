@@ -2,6 +2,7 @@
 import { useFrontmatter } from 'valaxy'
 import ThemeMainHeaderAfter from 'valaxy-theme-yun/components/layout/YunMainHeaderAfter.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { commentsApiBase, commentsSpaceKey, isYunleCommentsEnabled } from '../config/comments'
 import { getAiDisclosure } from '../utils/ai'
@@ -14,6 +15,7 @@ withDefaults(defineProps<{
   syncWaline: true,
 })
 
+const { t } = useI18n()
 const route = useRoute()
 const frontmatter = useFrontmatter()
 const disclosure = computed(() => getAiDisclosure(frontmatter.value.ai))
@@ -50,7 +52,7 @@ watch(() => route.path, () => {
 <template>
   <ThemeMainHeaderAfter :sync-waline="isYunleCommentsEnabled ? false : syncWaline" />
   <div v-if="isYunleCommentsEnabled && yunleCount !== null" class="yunle-comment-count-wrap flex justify-center mt-1 text-xs op-75">
-    <span class="yunle-comment-count">{{ yunleCount }} 条评论</span>
+    <span class="yunle-comment-count">{{ t('comments.count', { count: yunleCount }, yunleCount) }}</span>
   </div>
   <AiDisclosure v-if="disclosure" :label="disclosure" :note="note" />
 </template>
