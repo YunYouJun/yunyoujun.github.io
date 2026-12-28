@@ -145,6 +145,7 @@ export default defineSiteConfig({
 
   comment: {
     enable: !isBeianMode,
+    lazy: true,
   },
 
   statistics: {

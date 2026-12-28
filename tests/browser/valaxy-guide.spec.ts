@@ -832,14 +832,40 @@ test('cold deep-link fragment navigation stays anchored and loads nearby widgets
   expect(pageErrors).toEqual([])
 })
 
-test('non-opt-in posts keep eager comments without lazy placeholder', async ({ page }) => {
+test('default posts lazy-load comments until scrolled or activated', async ({ page }) => {
+  let resolveRequests = 0
+  await page.route('https://api.yunle.fun/v1/comments/**/threads/resolve**', async (route) => {
+    resolveRequests += 1
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        spaceKey: 'blog:yunyoujun',
+        canonicalKey: '/posts/cook-app',
+        resolvedFromAlias: false,
+        authPolicy: 'user_only',
+        readonlyMode: false,
+        thread: null,
+        comments: [],
+        nextCursor: null,
+        myReactions: { thread: [], comments: {} },
+      }),
+    })
+  })
+
   await page.goto('/posts/cook-app', { waitUntil: 'domcontentloaded' })
   await waitForHydration(page)
 
   const commentSection = page.locator('.yun-comment')
+  const host = commentSection.locator('#yunle-comments.yun-comment-host')
   await expect(commentSection).toBeAttached()
-  await expect(commentSection.locator('.yun-comment-host')).toHaveCount(0)
-  await expect(commentSection.locator('.yun-comment-placeholder')).toHaveCount(0)
+  await expect(host).toHaveAttribute('data-comment-activated', 'false')
+  await expect(commentSection.locator('.yun-comment-placeholder')).toBeVisible()
+  await expect(commentSection.locator('.yunle-comments')).toHaveCount(0)
+  expect(resolveRequests).toBe(0)
+
+  await host.scrollIntoViewIfNeeded()
+  await expect(host).toHaveAttribute('data-comment-activated', 'true', { timeout: 12000 })
   await expect(commentSection.locator('textarea.wl-editor, .wl-panel, textarea.yc-textarea, .yunle-comments').first()).toBeVisible({ timeout: 12000 })
 })
 

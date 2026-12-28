@@ -40,6 +40,27 @@ async function syncYunleCount() {
   }
 }
 
+function jumpToComments(event: MouseEvent) {
+  if (typeof document === 'undefined')
+    return
+  const target = document.getElementById('yunle-comments')
+  if (!target)
+    return
+  event.preventDefault()
+  const activationTarget = target.closest('.yun-comment') ?? target
+  activationTarget.dispatchEvent(new CustomEvent('yun:activate-comment'))
+  if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function')
+    window.history.replaceState(window.history.state, '', '#yunle-comments')
+  const prefersReducedMotion = typeof window !== 'undefined'
+    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({
+    behavior: prefersReducedMotion
+      ? 'auto'
+      : 'smooth',
+    block: 'start',
+  })
+}
+
 onMounted(() => {
   void syncYunleCount()
 })
@@ -52,7 +73,11 @@ watch(() => route.path, () => {
 <template>
   <ThemeMainHeaderAfter :sync-waline="isYunleCommentsEnabled ? false : syncWaline" />
   <div v-if="isYunleCommentsEnabled && yunleCount !== null" class="yunle-comment-count-wrap flex justify-center mt-1 text-xs op-75">
-    <span class="yunle-comment-count">{{ t('comments.count', { count: yunleCount }, yunleCount) }}</span>
+    <a
+      href="#yunle-comments"
+      class="yunle-comment-count yun-link-plain hover:text-$va-c-link transition-colors"
+      @click="jumpToComments"
+    >{{ t('comments.count', { count: yunleCount }, yunleCount) }}</a>
   </div>
   <AiDisclosure v-if="disclosure" :label="disclosure" :note="note" />
 </template>

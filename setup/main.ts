@@ -1,9 +1,15 @@
 import type { PageView } from 'vue-gtag-next'
 import { defineAppSetup } from 'valaxy'
+import { isYunleCommentsEnabled } from '../config/comments'
+import { maybeStartSilentYunleSso } from '../utils/yunle-auth'
 
 export default defineAppSetup(({ app, isClient, router }) => {
   if (!isClient)
     return
+
+  const isBeianMode = import.meta.env.VITE_BEIAN_MODE === 'true'
+  if (!isBeianMode && isYunleCommentsEnabled)
+    void maybeStartSilentYunleSso({ isBeianMode })
 
   const pendingViews: PageView[] = []
   let sendView: ((view: PageView) => void) | undefined
