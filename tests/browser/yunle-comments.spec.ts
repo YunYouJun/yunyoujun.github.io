@@ -318,6 +318,24 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
       await expect(page.locator('.yc-child .yc-badge').first()).toHaveText('站长')
       await rootAvatar.dispatchEvent('error')
       await expect(page.locator('.yc-item-main > .yc-avatar--fallback').first()).toHaveText('建')
+
+      // Action icons replace emoji, zero count is hidden visually, and report is icon-only pushed right
+      const actionsText = await page.locator('.yc-item-actions').first().textContent()
+      expect(actionsText).not.toContain('👍')
+      const childLikeBtn = page.locator('.yc-child button[data-action="like"]').first()
+      await expect(childLikeBtn).toHaveAttribute('aria-label', /0/)
+      await expect(childLikeBtn.locator('.yc-like-count')).toHaveCount(0)
+      await childLikeBtn.click()
+      await expect(childLikeBtn).toHaveClass(/is-active/)
+      await expect(childLikeBtn.locator('.yc-like-count')).toHaveText('1')
+      const replyBox = await page.locator('.yc-item button[data-action="reply"]').first().boundingBox()
+      const reportBtn = page.locator('.yc-item button[data-action="report"]').first()
+      await expect(reportBtn).toHaveAttribute('aria-label', '举报')
+      await expect(reportBtn).toHaveAttribute('title', '举报')
+      const reportBox = await reportBtn.boundingBox()
+      expect(replyBox).not.toBeNull()
+      expect(reportBox).not.toBeNull()
+      expect(reportBox!.x).toBeGreaterThan(replyBox!.x + replyBox!.width)
     }
   })
 
@@ -397,8 +415,8 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await submitBtn.click()
     await expect(createdItem.locator('.yc-child', { hasText: `REPLY-${marker}` })).toBeVisible({ timeout: 10000 })
 
-    // Report the comment
-    await createdItem.getByRole('button', { name: '举报' }).click()
+    // Report the comment (icon-only flag button)
+    await createdItem.locator('button[data-action="report"]').click()
     await createdItem.getByRole('button', { name: '提交举报' }).click()
     await expect(section.locator('.yc-notice--ok')).toContainText('已收到你的举报')
 
@@ -485,16 +503,29 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
 
-    // Unauthenticated user_only state shows login gate and hides guest inputs
-    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    // Unauthenticated user_only state shows compact login bar with YunLeFun mark and hides guest inputs
+    const authGate = section.locator('[data-auth-gate="true"]')
+    await expect(authGate).toBeVisible()
+    await expect(authGate.locator('.yc-auth-gate-text')).toHaveText('登录云乐坊账号，参与评论')
+    const loginBtn = section.getByTestId('yunle-login-btn')
+    await expect(loginBtn).toHaveText('登录')
+    await expect(loginBtn.locator('svg.yc-login-mark')).toBeVisible()
+    const gateBox = await authGate.boundingBox()
+    const promptBox = await authGate.locator('.yc-auth-gate-text').boundingBox()
+    const btnBox = await loginBtn.boundingBox()
+    expect(gateBox).not.toBeNull()
+    expect(promptBox).not.toBeNull()
+    expect(btnBox).not.toBeNull()
+    expect(gateBox!.height).toBeLessThanOrEqual(68)
+    expect(Math.abs((promptBox!.y + promptBox!.height / 2) - (btnBox!.y + btnBox!.height / 2))).toBeLessThanOrEqual(12)
     await expect(section.locator('input[autocomplete="nickname"]')).toHaveCount(0)
 
     // Guest like & report remain usable without login
     const existingItem = section.locator('.yc-item').first()
-    const likeBtn = existingItem.locator('.yc-action-btn').first()
+    const likeBtn = existingItem.locator('button[data-action="like"]').first()
     await likeBtn.click()
     await expect(likeBtn).toContainText('3')
-    await existingItem.getByRole('button', { name: '举报' }).click()
+    await existingItem.locator('button[data-action="report"]').click()
     await existingItem.getByRole('button', { name: '提交举报' }).click()
     await expect(section.locator('.yc-notice--ok')).toContainText('已收到你的举报')
 

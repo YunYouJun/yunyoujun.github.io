@@ -148,6 +148,31 @@ const mdTipRef = ref<HTMLElement | null>(null)
 const mdTipOpen = ref(false)
 const mdTipPinned = ref(false)
 const failedAvatarUrls = ref<Set<string>>(new Set())
+const poppingLikeIds = ref<Set<string>>(new Set())
+const likePopTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function clearLikePop(id: string) {
+  const timer = likePopTimers.get(id)
+  if (timer !== undefined) {
+    clearTimeout(timer)
+    likePopTimers.delete(id)
+  }
+  if (!poppingLikeIds.value.has(id))
+    return
+  const next = new Set(poppingLikeIds.value)
+  next.delete(id)
+  poppingLikeIds.value = next
+}
+
+function triggerLikePop(id: string) {
+  clearLikePop(id)
+  const next = new Set(poppingLikeIds.value)
+  next.add(id)
+  poppingLikeIds.value = next
+  likePopTimers.set(id, setTimeout(() => {
+    clearLikePop(id)
+  }, 400))
+}
 
 function hasValidAvatar(url: string | null | undefined): url is string {
   return Boolean(url && !failedAvatarUrls.value.has(url))
@@ -548,10 +573,14 @@ async function toggleLike(item: CommentThreadItem) {
     const res = await client.toggleReaction('comment', item.id, 'like')
     item.likeCount = res.count
     const next = new Set(likedIds.value)
-    if (res.active)
+    if (res.active) {
       next.add(item.id)
-    else
+      triggerLikePop(item.id)
+    }
+    else {
       next.delete(item.id)
+      clearLikePop(item.id)
+    }
     likedIds.value = next
   }
   catch (err) {
@@ -618,6 +647,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   failedAvatarUrls.value = new Set()
+  for (const timer of likePopTimers.values())
+    clearTimeout(timer)
+  likePopTimers.clear()
+  poppingLikeIds.value = new Set()
   unsubscribeSession?.()
   unsubscribeSession = null
   if (typeof document !== 'undefined') {
@@ -700,12 +733,24 @@ watch(threadKey, () => {
         </p>
         <button
           type="button"
-          class="yc-submit"
+          class="yc-submit yc-login-btn"
           data-testid="yunle-login-btn"
           :disabled="authLoading"
           @click="handleLogin"
         >
-          {{ authLoading ? t('comments.logging_in') : t('comments.login_action') }}
+          <svg
+            class="yc-login-mark"
+            width="16"
+            height="11"
+            viewBox="0 0 100 70"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M44 35 27.5 44.526V25.474L44 35Z" />
+            <path d="M74 35a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            <path fill-rule="evenodd" d="M85 0H15v15H0v40h15v15h70V55h15V15H85V0Zm0 15H15v40h70V15Z" clip-rule="evenodd" />
+          </svg>
+          <span>{{ authLoading ? t('comments.logging_in') : t('comments.login_action') }}</span>
         </button>
       </div>
     </div>
@@ -832,18 +877,74 @@ watch(threadKey, () => {
               <button
                 type="button"
                 class="yc-action-btn"
+                data-action="like"
                 :aria-label="`${t('comments.like')} (${item.likeCount})`"
                 :aria-pressed="likedIds.has(item.id) ? 'true' : 'false'"
                 :class="{ 'is-active': likedIds.has(item.id) }"
                 @click="toggleLike(item)"
               >
-                👍 {{ item.likeCount }}
+                <svg
+                  class="yc-action-icon yc-like-icon"
+                  :class="{ 'is-popping': poppingLikeIds.has(item.id) }"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                  @animationend="clearLikePop(item.id)"
+                >
+                  <path d="M7 10v12" />
+                  <path
+                    d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"
+                    :fill="likedIds.has(item.id) ? 'currentColor' : 'none'"
+                  />
+                </svg>
+                <span v-if="item.likeCount > 0" class="yc-like-count">{{ item.likeCount }}</span>
               </button>
-              <button type="button" class="yc-action-btn" @click="startReply(item)">
-                {{ t('comments.reply') }}
+              <button type="button" class="yc-action-btn" data-action="reply" @click="startReply(item)">
+                <svg
+                  class="yc-action-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+                </svg>
+                <span>{{ t('comments.reply') }}</span>
               </button>
-              <button type="button" class="yc-action-btn" @click="reportingId = reportingId === item.id ? null : item.id">
-                {{ t('comments.report') }}
+              <button
+                type="button"
+                class="yc-action-btn yc-action-report"
+                data-action="report"
+                :aria-label="t('comments.report')"
+                :title="t('comments.report')"
+                @click="reportingId = reportingId === item.id ? null : item.id"
+              >
+                <svg
+                  class="yc-action-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                  <line x1="4" x2="4" y1="22" y2="15" />
+                </svg>
               </button>
             </div>
 
@@ -886,15 +987,50 @@ watch(threadKey, () => {
                       <button
                         type="button"
                         class="yc-action-btn"
+                        data-action="like"
                         :aria-label="`${t('comments.like')} (${child.likeCount})`"
                         :aria-pressed="likedIds.has(child.id) ? 'true' : 'false'"
                         :class="{ 'is-active': likedIds.has(child.id) }"
                         @click="toggleLike(child)"
                       >
-                        👍 {{ child.likeCount }}
+                        <svg
+                          class="yc-action-icon yc-like-icon"
+                          :class="{ 'is-popping': poppingLikeIds.has(child.id) }"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.75"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                          @animationend="clearLikePop(child.id)"
+                        >
+                          <path d="M7 10v12" />
+                          <path
+                            d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"
+                            :fill="likedIds.has(child.id) ? 'currentColor' : 'none'"
+                          />
+                        </svg>
+                        <span v-if="child.likeCount > 0" class="yc-like-count">{{ child.likeCount }}</span>
                       </button>
-                      <button type="button" class="yc-action-btn" @click="startReply(child)">
-                        {{ t('comments.reply') }}
+                      <button type="button" class="yc-action-btn" data-action="reply" @click="startReply(child)">
+                        <svg
+                          class="yc-action-icon"
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.75"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+                        </svg>
+                        <span>{{ t('comments.reply') }}</span>
                       </button>
                     </div>
                   </div>
@@ -981,15 +1117,18 @@ watch(threadKey, () => {
 }
 
 .yc-auth-gate {
-  gap: 0.75rem;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
 }
 
 .yc-auth-gate-row {
   display: flex;
-  flex-flow: row wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .yc-reply-banner--gate {
@@ -997,9 +1136,31 @@ watch(threadKey, () => {
 }
 
 .yc-auth-gate-text {
+  min-width: 0;
   margin: 0;
   color: var(--va-c-text-2, var(--va-c-text-3));
-  font-size: 0.875rem;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.yc-login-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.yc-login-mark {
+  display: block;
+  width: 16px;
+  height: 11px;
+  flex-shrink: 0;
 }
 
 .yc-user-bar {
@@ -1351,11 +1512,78 @@ watch(threadKey, () => {
 
 .yc-item-actions {
   display: flex;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 16px;
+  min-height: 28px;
   margin-top: 0.4rem;
 }
 
-.yc-action-btn,
+.yc-action-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 32px;
+  min-height: 32px;
+  margin: -6px -4px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--va-c-text-3);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, opacity 150ms ease, transform 120ms ease;
+}
+
+.yc-action-btn:active {
+  transform: scale(0.92);
+}
+
+.yc-action-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.yc-like-icon {
+  transform-origin: 20% 80%;
+}
+
+.yc-like-icon.is-popping {
+  animation: yc-like-pop 360ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+
+@keyframes yc-like-pop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: scale(0.8) rotate(0deg);
+  }
+  60% {
+    transform: scale(1.18) rotate(-10deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.yc-like-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.yc-action-report {
+  margin-left: auto;
+  opacity: 0.7;
+}
+
+.yc-action-report:hover,
+.yc-action-report:focus-visible {
+  opacity: 1;
+}
+
 .yc-link-btn {
   flex-shrink: 0;
   padding: 0;
@@ -1368,9 +1596,31 @@ watch(threadKey, () => {
 }
 
 .yc-action-btn:hover,
-.yc-action-btn.is-active,
+.yc-action-btn.is-active {
+  color: #2563eb;
+}
+
+:global(.dark .yunle-comments .yc-action-btn:hover),
+:global(.dark .yunle-comments .yc-action-btn.is-active) {
+  color: #60a5fa;
+}
+
 .yc-link-btn:hover {
   color: var(--va-c-primary, #0078e7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yc-action-btn {
+    transition: color 150ms ease, opacity 150ms ease;
+  }
+
+  .yc-action-btn:active {
+    transform: none;
+  }
+
+  .yc-like-icon.is-popping {
+    animation: none;
+  }
 }
 
 .yc-report-box {
