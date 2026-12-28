@@ -274,12 +274,6 @@ export const siteGroups: YunSiteGroup[] = [
         status: 'service',
       },
       {
-        name: 'Waline',
-        url: 'https://waline.yunyoujun.cn/',
-        desc: '主站评论服务。',
-        status: 'service',
-      },
-      {
         name: 'RSS',
         url: 'https://www.yunyoujun.cn/atom.xml',
         desc: '主站订阅源。',

@@ -585,6 +585,23 @@ watch(threadKey, () => {
   overflow-wrap: anywhere;
 }
 
+.yc-content :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.yc-content :deep(img[data-emoji='true']),
+.yc-content :deep(img.ylc-emoji) {
+  display: inline-block;
+  width: auto;
+  height: 1.45em;
+  max-width: none;
+  margin: 0 0.08em;
+  border-radius: 0;
+  vertical-align: -0.25em;
+}
+
 .yc-content :deep(pre) {
   overflow-x: auto;
   padding: 0.65rem;
