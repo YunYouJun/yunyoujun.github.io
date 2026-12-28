@@ -38,8 +38,8 @@ comments:
   submit_reply: Reply
   submitting: Posting...
   readonly: Comments are currently read-only for this space.
-  login_required_prompt: Sign in with your YunLeFun account to post or reply (likes and reports work without signing in).
-  login_action: Sign in with YunLeFun
+  login_required_prompt: Sign in with YunLeFun to comment
+  login_action: Sign in
   logging_in: Redirecting...
   logout_action: Sign out
   commenting_as: 'Signed in as '
