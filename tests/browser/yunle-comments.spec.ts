@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 
@@ -11,6 +12,8 @@ interface MockCommentNode {
   parentId: string | null
   authorType: 'guest' | 'yunlefun_user'
   authorDisplay: string
+  avatarUrl?: string | null
+  badge?: string | null
   contentHtml: string
   status: 'approved'
   isPinned: boolean
@@ -62,6 +65,7 @@ async function installStatefulCommentsMock(page: Page, options: { authPolicy?: '
             parentId: null,
             authorType: 'guest',
             authorDisplay: '建站读者',
+            avatarUrl: 'https://cravatar.com/avatar/0123456789abcdef0123456789abcdef?d=identicon&s=96',
             contentHtml: '<p>教程非常清晰</p>',
             status: 'approved',
             isPinned: false,
@@ -74,6 +78,8 @@ async function installStatefulCommentsMock(page: Page, options: { authPolicy?: '
                 parentId: 'mock-guide-1',
                 authorType: 'yunlefun_user',
                 authorDisplay: '云游君',
+                avatarUrl: 'https://assets.yunle.fun/avatars/mock-owner.webp',
+                badge: '站长',
                 replyToSnapshot: { authorDisplay: '建站读者' },
                 contentHtml: '<p>感谢支持！</p>',
                 status: 'approved',
@@ -279,8 +285,14 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
   test.skip(!isYunleMode, 'Runs when Yunle Comments is enabled (default or VITE_COMMENTS_PROVIDER=yunle)')
 
   test.beforeEach(async ({ page }) => {
-    if (!isLocalApi)
+    if (!isLocalApi) {
       await installStatefulCommentsMock(page)
+      const pixelPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+      await page.route('https://assets.yunle.fun/avatars/mock-owner.webp', route =>
+        route.fulfill({ status: 200, contentType: 'image/png', body: pixelPng }))
+      await page.route('https://cravatar.com/avatar/**', route =>
+        route.fulfill({ status: 200, contentType: 'image/png', body: pixelPng }))
+    }
   })
 
   test('loads real migrated historical comments and nested replies', async ({ page }) => {
@@ -297,6 +309,15 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     await expect(page.getByTestId('yunle-comment-count')).toHaveText('159')
     await expect(page.locator('.yc-child').first()).toBeVisible()
+    if (!isLocalApi) {
+      const rootAvatar = page.locator('.yc-item-main > img.yc-avatar').first()
+      await expect(rootAvatar).toHaveAttribute('referrerpolicy', 'no-referrer')
+      const childAvatar = page.locator('.yc-child-main > img.yc-avatar--sm').first()
+      await expect(childAvatar).toHaveAttribute('referrerpolicy', 'no-referrer')
+      await expect(page.locator('.yc-child .yc-badge').first()).toHaveText('站长')
+      await rootAvatar.dispatchEvent('error')
+      await expect(page.locator('.yc-item-main > .yc-avatar--fallback').first()).toHaveText('建')
+    }
   })
 
   test('posts a new comment, replies, likes, reports, and persists after reload', async ({ page }) => {
