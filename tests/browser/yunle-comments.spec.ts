@@ -294,13 +294,38 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     const countBefore = Number(await page.getByTestId('yunle-comment-count').textContent())
 
     // Post new root comment
+    const powered = section.locator('.yc-powered')
+    await expect(powered).toHaveCSS('display', 'flex')
+    await expect(powered).toHaveText('由 云言 提供支持')
+    await expect(powered.locator('> *')).toHaveText(['由', '云言', '提供支持'])
+    const poweredGap = await powered.evaluate(el => Number.parseFloat(getComputedStyle(el).columnGap || '0'))
+    expect(poweredGap).toBeGreaterThan(0)
+    const poweredBoxes = await powered.locator('> *').evaluateAll(els => els.map(el => el.getBoundingClientRect()))
+    expect(poweredBoxes).toHaveLength(3)
+    expect(poweredBoxes[1]!.left - poweredBoxes[0]!.right).toBeGreaterThan(0)
+    expect(poweredBoxes[2]!.left - poweredBoxes[1]!.right).toBeGreaterThan(0)
+
     const submitBtn = section.locator('button.yc-submit[type="submit"]')
     await expect(submitBtn).toHaveText('发表')
     await expect(submitBtn).toHaveCSS('white-space', 'nowrap')
 
-    // Markdown tip is hidden by default and opens on click
+    // Markdown tip is hidden by default, opens on click, and stays open when moving across the gap
     const mdTipTrigger = section.locator('.yc-md-tip-trigger')
     const mdTipPopover = section.locator('.yc-md-tip-popover')
+    await expect(mdTipPopover).toBeHidden()
+    await mdTipTrigger.hover()
+    await expect(mdTipPopover).toBeVisible()
+    const triggerBox = await mdTipTrigger.boundingBox()
+    const popoverBox = await mdTipPopover.boundingBox()
+    expect(triggerBox).not.toBeNull()
+    expect(popoverBox).not.toBeNull()
+    const gapX = triggerBox!.x + triggerBox!.width / 2
+    const gapY = (popoverBox!.y + popoverBox!.height + triggerBox!.y) / 2
+    await page.mouse.move(gapX, gapY)
+    await expect(mdTipPopover).toBeVisible()
+    await mdTipPopover.hover()
+    await expect(mdTipPopover).toBeVisible()
+    await page.mouse.move(0, 0)
     await expect(mdTipPopover).toBeHidden()
     await mdTipTrigger.click()
     await expect(mdTipPopover).toBeVisible()
@@ -318,8 +343,12 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
     // Like the comment
     const likeBtn = createdItem.locator('.yc-action-btn').first()
+    await expect(likeBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect(likeBtn).toHaveAttribute('aria-label', /0/)
     await likeBtn.click()
     await expect(likeBtn).toContainText('1')
+    await expect(likeBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(likeBtn).toHaveAttribute('aria-label', /1/)
 
     // Reply to the comment
     await createdItem.getByRole('button', { name: '回复' }).click()
