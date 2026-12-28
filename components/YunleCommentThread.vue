@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { CommentThreadItem, ReportReasonCode } from '../utils/comments-client'
 import { useFrontmatter } from 'valaxy'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { commentsApiBase, commentsSpaceKey } from '../config/comments'
 import { CommentsApiError, createSiteCommentsClient } from '../utils/comments-client'
 
 const STORAGE_KEY = 'yunle-comments-guest-profile'
 
+const { t, locale } = useI18n()
 const route = useRoute()
 const frontmatter = useFrontmatter()
 const client = createSiteCommentsClient(commentsApiBase, commentsSpaceKey)
@@ -33,13 +35,88 @@ const reportingId = ref<string | null>(null)
 const reportReason = ref<ReportReasonCode>('spam')
 const reportDetail = ref('')
 
-const reportOptions: Array<{ value: ReportReasonCode, label: string }> = [
-  { value: 'spam', label: '垃圾广告' },
-  { value: 'harassment', label: '骚扰/人身攻击' },
-  { value: 'illegal', label: '违法违规' },
-  { value: 'nsfw', label: '不当内容' },
-  { value: 'other', label: '其他' },
-]
+const reportOptions = computed<Array<{ value: ReportReasonCode, label: string }>>(() => [
+  {
+    value: 'spam',
+    label: t('comments.reason_spam'),
+  },
+  {
+    value: 'harassment',
+    label: t('comments.reason_harassment'),
+  },
+  {
+    value: 'illegal',
+    label: t('comments.reason_illegal'),
+  },
+  {
+    value: 'nsfw',
+    label: t('comments.reason_nsfw'),
+  },
+  {
+    value: 'other',
+    label: t('comments.reason_other'),
+  },
+])
+
+const markdownTipItems = computed(() => [
+  {
+    syntax: '**bold**',
+    label: t('comments.markdown_tip_bold'),
+  },
+  {
+    syntax: '*italic*',
+    label: t('comments.markdown_tip_italic'),
+  },
+  {
+    syntax: '`code`',
+    label: t('comments.markdown_tip_code'),
+  },
+  {
+    syntax: '> quote',
+    label: t('comments.markdown_tip_quote'),
+  },
+  {
+    syntax: '[text](URL)',
+    label: t('comments.markdown_tip_link'),
+  },
+])
+
+const mdTipId = useId()
+const mdTipRef = ref<HTMLElement | null>(null)
+const mdTipOpen = ref(false)
+const mdTipPinned = ref(false)
+
+function openMdTipOnHover() {
+  if (!mdTipPinned.value)
+    mdTipOpen.value = true
+}
+
+function closeMdTipOnLeave() {
+  if (!mdTipPinned.value)
+    mdTipOpen.value = false
+}
+
+function toggleMdTip() {
+  mdTipPinned.value = !mdTipPinned.value
+  mdTipOpen.value = mdTipPinned.value
+}
+
+function closeMdTip() {
+  mdTipPinned.value = false
+  mdTipOpen.value = false
+}
+
+function handleDocumentPointerDown(event: Event) {
+  if (!mdTipOpen.value || !mdTipRef.value)
+    return
+  if (event.target instanceof Node && !mdTipRef.value.contains(event.target))
+    closeMdTip()
+}
+
+function handleDocumentKeydown(event: KeyboardEvent) {
+  if (mdTipOpen.value && event.key === 'Escape')
+    closeMdTip()
+}
 
 function loadProfile() {
   if (typeof window === 'undefined')
@@ -74,7 +151,10 @@ function formatTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime()))
     return iso
-  return new Intl.DateTimeFormat('zh-CN', {
+  const fmtLocale = locale.value?.toLowerCase().startsWith('en')
+    ? 'en-US'
+    : 'zh-CN'
+  return new Intl.DateTimeFormat(fmtLocale, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -115,8 +195,8 @@ async function fetchThread(append = false) {
   }
   catch (err) {
     errorMessage.value = err instanceof CommentsApiError
-      ? `评论加载失败：${err.message}`
-      : '评论服务暂时不可用，请稍后重试。'
+      ? t('comments.load_error', { message: err.message })
+      : t('comments.load_error_fallback')
   }
   finally {
     loading.value = false
@@ -151,17 +231,17 @@ async function submitComment() {
     contentMd.value = ''
     replyTo.value = null
     if (res.comment.status === 'waiting') {
-      noticeMessage.value = '评论已提交，正在等待审核通过后展示。'
+      noticeMessage.value = t('comments.submitted_waiting')
     }
     else {
-      noticeMessage.value = '评论发布成功！'
+      noticeMessage.value = t('comments.submitted_success')
       await fetchThread(false)
     }
   }
   catch (err) {
     errorMessage.value = err instanceof CommentsApiError
-      ? `发布失败：${err.message}`
-      : '发布失败，请稍后重试。'
+      ? t('comments.submit_error', { message: err.message })
+      : t('comments.submit_error_fallback')
   }
   finally {
     submitting.value = false
@@ -181,8 +261,8 @@ async function toggleLike(item: CommentThreadItem) {
   }
   catch (err) {
     errorMessage.value = err instanceof CommentsApiError
-      ? `操作失败：${err.message}`
-      : '点赞失败，请稍后重试。'
+      ? t('comments.like_error', { message: err.message })
+      : t('comments.like_error_fallback')
   }
 }
 
@@ -191,12 +271,12 @@ async function submitReport(item: CommentThreadItem) {
     await client.createReport(item.id, reportReason.value, reportDetail.value.trim() || undefined)
     reportingId.value = null
     reportDetail.value = ''
-    noticeMessage.value = '已收到你的举报，感谢共同维护讨论环境。'
+    noticeMessage.value = t('comments.report_success')
   }
   catch (err) {
     errorMessage.value = err instanceof CommentsApiError
-      ? `举报失败：${err.message}`
-      : '举报失败，请稍后重试。'
+      ? t('comments.report_error', { message: err.message })
+      : t('comments.report_error_fallback')
   }
 }
 
@@ -208,6 +288,17 @@ function startReply(item: CommentThreadItem) {
 onMounted(() => {
   loadProfile()
   void fetchThread(false)
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerdown', handleDocumentPointerDown)
+    document.addEventListener('keydown', handleDocumentKeydown)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('pointerdown', handleDocumentPointerDown)
+    document.removeEventListener('keydown', handleDocumentKeydown)
+  }
 })
 
 watch(threadKey, () => {
@@ -221,25 +312,25 @@ watch(threadKey, () => {
   <section class="yunle-comments" :data-comment-ready="!loading ? 'true' : 'false'" :data-space-key="commentsSpaceKey">
     <header class="yc-header">
       <h3 class="yc-title">
-        评论
+        {{ t('comments.title') }}
         <span class="yc-count" data-testid="yunle-comment-count">{{ approvedCount }}</span>
       </h3>
       <span class="yc-powered">
-        由 <strong>云言</strong> 提供支持
+        {{ t('comments.powered_by_prefix') }} <strong>{{ t('comments.powered_by_name') }}</strong><template v-if="t('comments.powered_by_suffix')"> {{ t('comments.powered_by_suffix') }}</template>
       </span>
     </header>
 
     <form v-if="!readonlyMode" class="yc-composer" @submit.prevent="submitComment">
       <div class="yc-meta-row">
-        <input v-model="nick" type="text" class="yc-input" placeholder="昵称（选填）" maxlength="50" autocomplete="nickname">
-        <input v-model="email" type="email" class="yc-input" placeholder="邮箱（选填，用于头像和回复通知）" maxlength="200" autocomplete="email">
-        <input v-model="website" type="url" class="yc-input" placeholder="网站（选填）" maxlength="200" autocomplete="url">
+        <input v-model="nick" type="text" class="yc-input" :placeholder="t('comments.nick')" maxlength="50" autocomplete="nickname">
+        <input v-model="email" type="email" class="yc-input" :placeholder="t('comments.email')" maxlength="200" autocomplete="email">
+        <input v-model="website" type="url" class="yc-input" :placeholder="t('comments.website')" maxlength="200" autocomplete="url">
       </div>
 
       <div v-if="replyTo" class="yc-reply-banner">
-        <span>正在回复 <strong>@{{ replyTo.authorDisplay }}</strong></span>
+        <span>{{ t('comments.replying_to') }} <strong>@{{ replyTo.authorDisplay }}</strong></span>
         <button type="button" class="yc-link-btn" @click="replyTo = null">
-          取消
+          {{ t('comments.cancel') }}
         </button>
       </div>
 
@@ -247,19 +338,51 @@ watch(threadKey, () => {
         v-model="contentMd"
         class="yc-textarea"
         rows="4"
-        placeholder="写下你的想法，支持 Markdown 语法..."
+        :placeholder="t('comments.placeholder')"
         required
       />
 
       <div class="yc-actions">
-        <span class="yc-hint">支持 **粗体**、*斜体*、`代码`、引用与链接</span>
+        <div
+          ref="mdTipRef"
+          class="yc-md-tip"
+          :data-open="mdTipOpen ? 'true' : 'false'"
+          @mouseenter="openMdTipOnHover"
+          @mouseleave="closeMdTipOnLeave"
+        >
+          <button
+            type="button"
+            class="yc-md-tip-trigger"
+            :aria-expanded="mdTipOpen ? 'true' : 'false'"
+            :aria-controls="mdTipOpen ? mdTipId : undefined"
+            :title="t('comments.markdown_tip_title')"
+            @click="toggleMdTip"
+          >
+            <span class="yc-md-tip-icon" aria-hidden="true">?</span>
+            <span>{{ t('comments.markdown_tip_label') }}</span>
+          </button>
+          <div
+            v-if="mdTipOpen"
+            :id="mdTipId"
+            role="tooltip"
+            class="yc-md-tip-popover"
+          >
+            <strong class="yc-md-tip-title">{{ t('comments.markdown_tip_title') }}</strong>
+            <ul class="yc-md-tip-list">
+              <li v-for="tip in markdownTipItems" :key="tip.syntax">
+                <code>{{ tip.syntax }}</code>
+                <span>{{ tip.label }}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
         <button type="submit" class="yc-submit" :disabled="submitting || !contentMd.trim()">
-          {{ submitting ? '发送中...' : (replyTo ? '发送回复' : '发表评论') }}
+          {{ submitting ? t('comments.submitting') : (replyTo ? t('comments.submit_reply') : t('comments.submit')) }}
         </button>
       </div>
     </form>
     <p v-else class="yc-notice">
-      当前空间处于只读模式，暂不开放新评论。
+      {{ t('comments.readonly') }}
     </p>
 
     <p v-if="noticeMessage" class="yc-notice yc-notice--ok" role="status">
@@ -270,10 +393,10 @@ watch(threadKey, () => {
     </p>
 
     <div v-if="loading" class="yc-empty">
-      正在加载评论...
+      {{ t('comments.loading') }}
     </div>
     <div v-else-if="comments.length === 0" class="yc-empty">
-      还没有评论，来说第一句吧。
+      {{ t('comments.empty') }}
     </div>
 
     <ul v-else class="yc-list">
@@ -293,7 +416,7 @@ watch(threadKey, () => {
             <div class="yc-item-meta">
               <span class="yc-author">{{ item.authorDisplay }}</span>
               <span v-if="item.badge" class="yc-badge">{{ item.badge }}</span>
-              <span v-if="item.isPinned" class="yc-badge yc-badge--pin">置顶</span>
+              <span v-if="item.isPinned" class="yc-badge yc-badge--pin">{{ t('comments.pinned') }}</span>
               <time class="yc-time">{{ formatTime(item.createdAt) }}</time>
             </div>
             <div class="yc-content" v-html="item.contentHtml" />
@@ -301,16 +424,17 @@ watch(threadKey, () => {
               <button
                 type="button"
                 class="yc-action-btn"
+                :aria-label="t('comments.like')"
                 :class="{ 'is-active': likedIds.has(item.id) }"
                 @click="toggleLike(item)"
               >
                 👍 {{ item.likeCount }}
               </button>
               <button type="button" class="yc-action-btn" @click="startReply(item)">
-                回复
+                {{ t('comments.reply') }}
               </button>
               <button type="button" class="yc-action-btn" @click="reportingId = reportingId === item.id ? null : item.id">
-                举报
+                {{ t('comments.report') }}
               </button>
             </div>
 
@@ -320,9 +444,9 @@ watch(threadKey, () => {
                   {{ opt.label }}
                 </option>
               </select>
-              <input v-model="reportDetail" type="text" class="yc-input" placeholder="补充说明（选填）" maxlength="300">
+              <input v-model="reportDetail" type="text" class="yc-input" :placeholder="t('comments.report_detail')" maxlength="300">
               <button type="button" class="yc-submit yc-submit--sm" @click="submitReport(item)">
-                提交举报
+                {{ t('comments.submit_report') }}
               </button>
             </div>
 
@@ -330,7 +454,7 @@ watch(threadKey, () => {
               <li v-for="child in item.children" :key="child.id" class="yc-child" :data-comment-id="child.id">
                 <div class="yc-item-meta">
                   <span class="yc-author">{{ child.authorDisplay }}</span>
-                  <span v-if="child.replyToSnapshot" class="yc-reply-to">回复 @{{ child.replyToSnapshot.authorDisplay }}</span>
+                  <span v-if="child.replyToSnapshot" class="yc-reply-to">{{ t('comments.reply_to') }} @{{ child.replyToSnapshot.authorDisplay }}</span>
                   <time class="yc-time">{{ formatTime(child.createdAt) }}</time>
                 </div>
                 <div class="yc-content" v-html="child.contentHtml" />
@@ -338,13 +462,14 @@ watch(threadKey, () => {
                   <button
                     type="button"
                     class="yc-action-btn"
+                    :aria-label="t('comments.like')"
                     :class="{ 'is-active': likedIds.has(child.id) }"
                     @click="toggleLike(child)"
                   >
                     👍 {{ child.likeCount }}
                   </button>
                   <button type="button" class="yc-action-btn" @click="startReply(child)">
-                    回复
+                    {{ t('comments.reply') }}
                   </button>
                 </div>
               </li>
@@ -356,7 +481,7 @@ watch(threadKey, () => {
 
     <div v-if="nextCursor" class="yc-more">
       <button type="button" class="yc-load-more" :disabled="loadingMore" @click="fetchThread(true)">
-        {{ loadingMore ? '加载中...' : '加载更多评论' }}
+        {{ loadingMore ? t('comments.loading_more') : t('comments.load_more') }}
       </button>
     </div>
   </section>
@@ -453,17 +578,102 @@ watch(threadKey, () => {
 
 .yc-actions {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.yc-hint {
+.yc-md-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.yc-md-tip-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid var(--yun-surface-line, rgb(128 128 128 / 0.25));
+  border-radius: 999px;
+  background: transparent;
   color: var(--va-c-text-3);
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.yc-md-tip-trigger:hover,
+.yc-md-tip[data-open='true'] .yc-md-tip-trigger {
+  border-color: var(--va-c-primary, #0078e7);
+  color: var(--va-c-text);
+}
+
+.yc-md-tip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.yc-md-tip-popover {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 20;
+  min-width: 13.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--yun-surface-line, rgb(128 128 128 / 0.25));
+  border-radius: 0.5rem;
+  background: var(--va-c-bg, #fff);
+  color: var(--va-c-text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
   font-size: 0.75rem;
 }
 
+.yc-md-tip-title {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.yc-md-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yc-md-tip-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--va-c-text-3);
+}
+
+.yc-md-tip-list code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--va-c-text) 6%, transparent);
+  color: var(--va-c-text);
+  font-size: 0.7rem;
+}
+
 .yc-submit {
+  flex-shrink: 0;
   padding: 0.42rem 0.95rem;
   border: 0;
   border-radius: 0.5rem;
@@ -471,6 +681,7 @@ watch(threadKey, () => {
   color: #fff;
   font-size: 0.8125rem;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -617,11 +828,13 @@ watch(threadKey, () => {
 
 .yc-action-btn,
 .yc-link-btn {
+  flex-shrink: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--va-c-text-3);
   font-size: 0.75rem;
+  white-space: nowrap;
   cursor: pointer;
 }
 
