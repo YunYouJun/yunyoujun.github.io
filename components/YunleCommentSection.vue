@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
     >
       <ClientOnly>
         <div v-if="!shouldLazyMount || isActivated" class="yun-comment-content">
-          <div ref="commentProviderRef" class="yun-comment-provider">
+          <div ref="commentProviderRef" class="yun-comment-provider ylc-valaxy-host">
             <AsyncYunleCommentThread />
           </div>
         </div>
@@ -285,14 +285,9 @@ onBeforeUnmount(() => {
   min-height: 220px;
 }
 
-.yun-comment-host:focus {
+/* The anchor receives focus on a hash jump or lazy activation. */
+#yunle-comments:focus {
   outline: none;
-}
-
-.yun-comment-host:focus-visible {
-  outline: 2px solid var(--yun-focus-color, currentcolor);
-  outline-offset: 4px;
-  border-radius: 0.375rem;
 }
 
 .yun-comment-placeholder {
@@ -302,7 +297,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 0.75rem;
   min-height: 220px;
-  color: var(--va-c-text-3);
+  color: var(--va-c-text-2);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -327,7 +322,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.yun-comment-load-btn:focus-visible {
+#yunle-comments :is(a, button):focus-visible {
   outline: 2px solid var(--yun-focus-color, currentcolor);
   outline-offset: 2px;
 }

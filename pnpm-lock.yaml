@@ -193,8 +193,8 @@ importers:
         specifier: ^0.1.1
         version: 0.1.1
       '@yunlefun/comments-vue':
-        specifier: ^0.1.7
-        version: 0.1.7(vue@3.5.48(typescript@6.0.3))
+        specifier: ^0.1.8
+        version: 0.1.8(vue@3.5.48(typescript@6.0.3))
     devDependencies:
       '@antfu/eslint-config':
         specifier: ^10.0.0
@@ -247,6 +247,9 @@ importers:
       valaxy-addon-waline:
         specifier: ^0.2.3
         version: 0.2.3(typescript@6.0.3)(valaxy@1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1))
+      valaxy-addon-yunle-comments:
+        specifier: ^0.1.2
+        version: 0.1.2(valaxy@1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3))
       valaxy-theme-yun:
         specifier: ^1.7.1
         version: 1.7.1(magicast@0.5.5)(valaxy@1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1))(vue-i18n@11.6.0(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))
@@ -2007,8 +2010,8 @@ packages:
   '@webc.site/math@0.1.41':
     resolution: {integrity: sha512-Tev02lqJLaEO+MNMq74lWpzuNZT/8bp2rSSzyDJR/u2ovh1jI3bW5HVveGILVKK+7Owf48KaUG9pd35BNf9mrw==}
 
-  '@yunlefun/comments-vue@0.1.7':
-    resolution: {integrity: sha512-Rp26L/A61uH+7cEJ60cJjCEXqr8igTZRy3fGKhgDZ94C224h6nX6BU8ut63x8lEN8Hszdq+prdlgWBJOLnb2gA==}
+  '@yunlefun/comments-vue@0.1.8':
+    resolution: {integrity: sha512-cStZSdQtrTviLVJc44dyDKCEenBRU850pVuZLi8bR9/i9Y4lAwnpSdtBh8P3D+8PyPqI4DwTdh7iCQdjxMa1kw==}
     peerDependencies:
       vue: ^3.5.0
 
@@ -4077,6 +4080,12 @@ packages:
     resolution: {integrity: sha512-53e3WTlKCvCKgkkC79DKTpPe+OBUde+Sr3B8xJL6qeudYFhZOfTEMuo40z6fTkRuP4TX9d6deXGmxQmm1PcA0w==}
     peerDependencies:
       valaxy: '>=0.22'
+
+  valaxy-addon-yunle-comments@0.1.2:
+    resolution: {integrity: sha512-lfuWesvfv5HzOSBBNnS1DGLWMWNBz61ejx9DcQNS0OOfdEm8KROmMwJYNTSfQuAgvV+txv3y6Fg4ThwMpFEhAw==}
+    peerDependencies:
+      valaxy: '>=0.48.0 || ^1.0.0'
+      vue: ^3.5.0
 
   valaxy-theme-yun@1.7.1:
     resolution: {integrity: sha512-LNilO1Gg1L3sL6gpfJpQQXTzQWO8NM1Cv065jnwg65w/AM+aMgPK5Z+oF9USOV9CLBOFkWEVMlGdmQsObdQdGg==}
@@ -6160,7 +6169,7 @@ snapshots:
 
   '@webc.site/math@0.1.41': {}
 
-  '@yunlefun/comments-vue@0.1.7(vue@3.5.48(typescript@6.0.3))':
+  '@yunlefun/comments-vue@0.1.8(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       '@yunlefun/comments': 0.1.1
       vue: 3.5.48(typescript@6.0.3)
@@ -8411,6 +8420,13 @@ snapshots:
       valaxy: 1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1)
     transitivePeerDependencies:
       - typescript
+
+  valaxy-addon-yunle-comments@0.1.2(valaxy@1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3)):
+    dependencies:
+      '@yunlefun/comments': 0.1.1
+      '@yunlefun/comments-vue': 0.1.8(vue@3.5.48(typescript@6.0.3))
+      valaxy: 1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1)
+      vue: 3.5.48(typescript@6.0.3)
 
   valaxy-theme-yun@1.7.1(magicast@0.5.5)(valaxy@1.7.1(@nuxt/kit@3.21.11(magicast@0.5.5))(@oxc-project/types@0.164.0)(@types/node@26.6.12)(@vue/devtools-api@8.2.1)(cac@7.1.1)(change-case@5.4.4)(crossws@0.4.17(srvx@1.0.11))(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.6.0)(srvx@1.0.11)(tsx@4.23.16)(vue-router@5.7.6(@vue/compiler-sfc@3.5.48)(esbuild@0.28.2)(pinia@4.1.1(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.48(typescript@6.0.3)))(rolldown@1.6.0)(vite@8.4.6)(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3))(yaml@2.9.1))(vue-i18n@11.6.0(vue@3.5.48(typescript@6.0.3)))(vue@3.5.48(typescript@6.0.3)):
     dependencies:

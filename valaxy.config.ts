@@ -6,6 +6,7 @@ import { defineValaxyConfig } from 'valaxy'
 import { addonComponents } from 'valaxy-addon-components'
 import { addonGirls } from 'valaxy-addon-girls'
 import { addonWaline } from 'valaxy-addon-waline'
+import { addonYunleComments } from 'valaxy-addon-yunle-comments'
 import { isBeianMode } from './config/beian'
 
 const useYunleComments = process.env.VITE_COMMENTS_PROVIDER !== 'waline'
@@ -59,19 +60,20 @@ export default defineValaxyConfig<UserThemeConfig> ({
   addons: [
     addonComponents(),
     addonGirls(),
-    ...(!useYunleComments
-      ? [
-          // Protocol-relative //unpkg.com becomes http on the preview server.
-          // That host redirects to https without CORS headers, so emoji fetches
-          // fail in browser tests. Production is already https.
-          addonWaline({
-            serverURL: 'https://waline.yunyoujun.cn',
-            cdn: 'https://unpkg.com/',
-            // pageview: true,
-            comment: !isBeianMode,
-          }),
-        ]
-      : []),
+    // Valaxy resolves an addon's style.css only when the addon is registered.
+    useYunleComments
+      ? addonYunleComments({
+          spaceKey: process.env.VITE_COMMENTS_SPACE_KEY || 'blog:yunyoujun',
+          baseUrl: process.env.VITE_COMMENTS_API_BASE || undefined,
+          enable: !isBeianMode,
+        })
+      : addonWaline({
+          serverURL: 'https://waline.yunyoujun.cn',
+          // Use HTTPS directly to avoid a cross-origin redirect in local previews.
+          cdn: 'https://unpkg.com/',
+          // pageview: true,
+          comment: !isBeianMode,
+        }),
   ],
 
   vue: {

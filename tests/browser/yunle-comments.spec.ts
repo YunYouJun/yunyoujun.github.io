@@ -30,6 +30,13 @@ function escapeHtml(raw: string): string {
     .replaceAll('>', '&gt;')
 }
 
+async function scrollToComments(page: Page) {
+  const host = page.locator('#yunle-comments')
+  // Wait for the client before scrolling. Initial navigation can reset the SSG page to the top.
+  await expect(host.locator('.yun-comment-load-btn, .yun-comment-content')).toBeAttached()
+  await host.scrollIntoViewIfNeeded()
+}
+
 async function installStatefulCommentsMock(page: Page, options: { authPolicy?: 'guest_or_user' | 'user_only' } = {}) {
   const authPolicy = options.authPolicy ?? 'guest_or_user'
   const threads = new Map<string, { approvedCount: number, comments: MockCommentNode[] }>([
@@ -306,10 +313,45 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     }
   })
 
+  test('follows the site theme on a dark system and keeps focus rings on controls only', async ({ page }) => {
+    test.skip(isLocalApi, 'Uses a mocked empty thread with authPolicy=user_only')
+    await page.unroute('https://api.yunle.fun/v1/comments/**')
+    await installStatefulCommentsMock(page, { authPolicy: 'user_only' })
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+    await page.addInitScript(() => localStorage.setItem('vueuse-color-scheme', 'light'))
+    await page.goto('/posts/cook-app#yunle-comments')
+
+    const host = page.locator('#yunle-comments')
+    const thread = host.locator('.yunle-comments')
+    await expect(thread.locator('[data-ylc-part="empty"]')).toBeVisible({ timeout: 12000 })
+    await expect(host).toBeFocused()
+    await expect(host).toHaveCSS('outline-style', 'none')
+    await page.keyboard.press('Tab')
+    await expect(thread.locator('.ylc-powered-brand')).toBeFocused()
+    await page.keyboard.press('Tab')
+    const login = thread.getByTestId('yunle-login-btn')
+    await expect(login).toBeFocused()
+    await expect(login).not.toHaveCSS('outline-style', 'none')
+
+    for (const [index, scheme] of ['light', 'dark', 'light'].entries()) {
+      if (index > 0)
+        await page.locator('.yun-toggle-dark:visible').click()
+      await expect(thread).toHaveCSS('color-scheme', scheme)
+      const colors = await thread.evaluate((el) => {
+        const style = getComputedStyle(el)
+        const tokens = (...names: string[]) => names.map(name => style.getPropertyValue(name).trim())
+        return {
+          site: tokens('--va-c-text', '--va-c-text-2', '--va-c-bg-soft', '--va-c-link'),
+          comments: tokens('--ylc-text', '--ylc-text-muted', '--ylc-bg-soft', '--ylc-brand-text'),
+        }
+      })
+      expect(colors.comments).toEqual(colors.site)
+    }
+  })
+
   test('loads real migrated historical comments and nested replies', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'domcontentloaded' })
-    const host = page.locator('#yunle-comments')
-    await host.scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const aboutCount = Number(await page.getByTestId('yunle-comment-count').textContent())
@@ -317,7 +359,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(page.locator('.ylc-item').first()).toBeVisible()
 
     await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     await expect(page.getByTestId('yunle-comment-count')).toHaveText('159')
     await expect(page.locator('.ylc-child').first()).toBeVisible()
@@ -353,8 +395,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
   test('posts a new comment, replies, likes, reports, and persists after reload', async ({ page }) => {
     const marker = `E2E-YUNLE-${Date.now()}`
     await page.goto('/about')
-    const host = page.locator('#yunle-comments')
-    await host.scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const countBefore = Number(await page.getByTestId('yunle-comment-count').textContent())
@@ -443,7 +484,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
     // Reload and confirm persistence
     await page.reload()
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const countAfter = Number(await page.getByTestId('yunle-comment-count').textContent())
     expect(countAfter).toBeGreaterThanOrEqual(countBefore + 2)
@@ -520,7 +561,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     })
 
     await page.goto('/about')
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
 
@@ -568,7 +609,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section.locator('.ylc-item', { hasText: marker }).first()).toContainText('云游君测试')
 
     await page.reload()
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     await expect(section.getByTestId('yunle-user-bar')).toContainText('云游君测试')
 
     // Verify dark mode hover color is scoped to the brand link and not leaked globally to .dark
@@ -620,7 +661,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     })
 
     await page.goto('/about')
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const firstItem = section.locator('.ylc-item').first()
@@ -743,7 +784,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
       && Boolean(document.querySelector('#app') && '__vue_app__' in document.querySelector('#app')!),
     )
     expect(authorizePrompts).toEqual(['none', 'none'])
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     const section = page.locator('.yunle-comments')
     await expect(section.getByTestId('yunle-user-bar')).toContainText('静默登录用户', { timeout: 12000 })
 
@@ -756,7 +797,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
       location.pathname.replace(/\/+$/, '') === '/about'
       && Boolean(document.querySelector('#app') && '__vue_app__' in document.querySelector('#app')!),
     )
-    await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     await expect(section.locator('[data-ylc-auth-gate="true"]')).toBeVisible({ timeout: 12000 })
     expect(authorizePrompts).toEqual(['none', 'none'])
   })
@@ -764,8 +805,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
   test('keeps nested inline reply readable, non-overflowing, and clickable on 320px mobile viewport', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
-    const host = page.locator('#yunle-comments')
-    await host.scrollIntoViewIfNeeded()
+    await scrollToComments(page)
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
 
