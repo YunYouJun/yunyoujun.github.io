@@ -13,7 +13,7 @@ import { useFrontmatter } from 'valaxy'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { commentsApiBase, commentsSpaceKey } from '../config/comments'
+import { commentsApiBase, commentsLandingUrl, commentsSpaceKey } from '../config/comments'
 import {
   BLOG_SESSION_STORAGE_KEY,
   clearPendingCommentDraft,
@@ -29,9 +29,11 @@ import {
 } from '../utils/yunle-auth'
 import '@yunlefun/comments-vue/style.css'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   poweredByHref?: string
-}>()
+}>(), {
+  poweredByHref: commentsLandingUrl,
+})
 
 interface CommentThreadExposed {
   contentMd: string
