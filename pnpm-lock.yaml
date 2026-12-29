@@ -193,8 +193,8 @@ importers:
         specifier: ^0.1.1
         version: 0.1.1
       '@yunlefun/comments-vue':
-        specifier: ^0.1.2
-        version: 0.1.2(vue@3.5.48(typescript@6.0.3))
+        specifier: ^0.1.3
+        version: 0.1.3(vue@3.5.48(typescript@6.0.3))
     devDependencies:
       '@antfu/eslint-config':
         specifier: ^10.0.0
@@ -2007,8 +2007,8 @@ packages:
   '@webc.site/math@0.1.41':
     resolution: {integrity: sha512-Tev02lqJLaEO+MNMq74lWpzuNZT/8bp2rSSzyDJR/u2ovh1jI3bW5HVveGILVKK+7Owf48KaUG9pd35BNf9mrw==}
 
-  '@yunlefun/comments-vue@0.1.2':
-    resolution: {integrity: sha512-hLxRBfhrCCb0ICoLL7ILlCpFFLYB0BLvkGq89ljGTzqcp612Kbr6YRkV1dBv1mkJ0QEH7FAr+i+yBVS4njcfsg==}
+  '@yunlefun/comments-vue@0.1.3':
+    resolution: {integrity: sha512-dsLQdJQHe1m2rY2SgOdBEvTCED7ydF9rhIHUUm8XnnZtguQ0DQ0FsbYiJQdZE/NB/mpylj3rUaTBhjBat0b0yg==}
     peerDependencies:
       vue: ^3.5.0
 
@@ -6160,7 +6160,7 @@ snapshots:
 
   '@webc.site/math@0.1.41': {}
 
-  '@yunlefun/comments-vue@0.1.2(vue@3.5.48(typescript@6.0.3))':
+  '@yunlefun/comments-vue@0.1.3(vue@3.5.48(typescript@6.0.3))':
     dependencies:
       '@yunlefun/comments': 0.1.1
       vue: 3.5.48(typescript@6.0.3)

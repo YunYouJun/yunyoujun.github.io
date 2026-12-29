@@ -35,8 +35,10 @@ const props = defineProps<{
 
 interface CommentThreadExposed {
   contentMd: string
+  replyContentMd: string
   replyTo: CommentReplyTarget | null
   setContentMd: (value: string) => void
+  setReplyContentMd: (value: string) => void
   setReplyTo: (value: CommentReplyTarget | null) => void
   setAuthRequired: (value: boolean) => void
   setErrorMessage: (value: string) => void
@@ -85,10 +87,17 @@ function applyPendingDraft(key: string) {
   const inst = threadRef.value
   if (!inst)
     return
-  if (pendingDraft.content && !inst.contentMd)
-    inst.setContentMd(pendingDraft.content)
   if (pendingDraft.replyTo && !inst.replyTo)
     inst.setReplyTo(pendingDraft.replyTo)
+  if (pendingDraft.content) {
+    if (pendingDraft.replyTo) {
+      if (!inst.replyContentMd)
+        inst.setReplyContentMd(pendingDraft.content)
+    }
+    else if (!inst.contentMd) {
+      inst.setContentMd(pendingDraft.content)
+    }
+  }
 }
 
 function handlePageShow() {
@@ -115,7 +124,9 @@ async function handleLogin() {
     await startYunleBlogLogin({
       returnTo: route.fullPath || '/',
       draftKey: threadKey.value,
-      draftContent: threadRef.value?.contentMd ?? '',
+      draftContent: threadRef.value?.replyTo
+        ? (threadRef.value.replyContentMd || threadRef.value.contentMd)
+        : (threadRef.value?.contentMd ?? ''),
       draftReplyTo: threadRef.value?.replyTo ?? null,
     })
   }

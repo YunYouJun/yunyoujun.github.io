@@ -1,6 +1,6 @@
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - '@yunlefun/comments-vue@0.1.2'
+  - '@yunlefun/comments-vue@0.1.3'
   - '@yunlefun/comments@0.1.1'
 
 trustLockfile: true
