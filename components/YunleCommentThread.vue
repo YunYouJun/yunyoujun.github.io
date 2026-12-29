@@ -28,6 +28,7 @@ import {
   subscribeYunleSessionChange,
 } from '../utils/yunle-auth'
 import '@yunlefun/comments-vue/style.css'
+import 'valaxy-addon-yunle-comments/style.css'
 
 const props = withDefaults(defineProps<{
   poweredByHref?: string
@@ -287,18 +288,3 @@ onBeforeUnmount(() => {
     @submitted="handleSubmitted"
   />
 </template>
-
-<style>
-.yunle-comments {
-  --ylc-brand: var(--va-c-primary, #0078e7);
-  --ylc-brand-text: var(--va-c-link, var(--va-c-primary, #0078e7));
-  --ylc-text: var(--va-c-text, #1f2937);
-  --ylc-text-muted: var(--va-c-text-3, #6b7280);
-  --ylc-bg: var(--va-c-bg, #ffffff);
-  --ylc-bg-soft: var(--va-c-bg-soft, #f8fafc);
-  --ylc-bg-input: var(--va-c-bg, #ffffff);
-  --ylc-border: var(--va-c-divider, var(--yun-surface-line, rgb(128 128 128 / 0.22)));
-  --ylc-font-family: var(--va-font-sans, inherit);
-  --ylc-font-mono: var(--va-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-}
-</style>
