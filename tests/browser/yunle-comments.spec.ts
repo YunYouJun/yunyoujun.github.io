@@ -303,33 +303,33 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const aboutCount = Number(await page.getByTestId('yunle-comment-count').textContent())
     expect(aboutCount).toBeGreaterThanOrEqual(390)
-    await expect(page.locator('.yc-item').first()).toBeVisible()
+    await expect(page.locator('.ylc-item').first()).toBeVisible()
 
     await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
     await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     await expect(page.getByTestId('yunle-comment-count')).toHaveText('159')
-    await expect(page.locator('.yc-child').first()).toBeVisible()
+    await expect(page.locator('.ylc-child').first()).toBeVisible()
     if (!isLocalApi) {
-      const rootAvatar = page.locator('.yc-item-main > img.yc-avatar').first()
+      const rootAvatar = page.locator('.ylc-item-main > img.ylc-avatar').first()
       await expect(rootAvatar).toHaveAttribute('referrerpolicy', 'no-referrer')
-      const childAvatar = page.locator('.yc-child-main > img.yc-avatar--sm').first()
+      const childAvatar = page.locator('.ylc-child-main > img.ylc-avatar--sm').first()
       await expect(childAvatar).toHaveAttribute('referrerpolicy', 'no-referrer')
-      await expect(page.locator('.yc-child .yc-badge').first()).toHaveText('站长')
+      await expect(page.locator('.ylc-child .ylc-badge').first()).toHaveText('站长')
       await rootAvatar.dispatchEvent('error')
-      await expect(page.locator('.yc-item-main > .yc-avatar--fallback').first()).toHaveText('建')
+      await expect(page.locator('.ylc-item-main > .ylc-avatar--fallback').first()).toHaveText('建')
 
       // Action icons replace emoji, zero count is hidden visually, and report is icon-only pushed right
-      const actionsText = await page.locator('.yc-item-actions').first().textContent()
+      const actionsText = await page.locator('.ylc-item-actions').first().textContent()
       expect(actionsText).not.toContain('👍')
-      const childLikeBtn = page.locator('.yc-child button[data-action="like"]').first()
+      const childLikeBtn = page.locator('.ylc-child button[data-action="like"]').first()
       await expect(childLikeBtn).toHaveAttribute('aria-label', /0/)
-      await expect(childLikeBtn.locator('.yc-like-count')).toHaveCount(0)
+      await expect(childLikeBtn.locator('.ylc-like-count')).toHaveCount(0)
       await childLikeBtn.click()
-      await expect(childLikeBtn).toHaveClass(/is-active/)
-      await expect(childLikeBtn.locator('.yc-like-count')).toHaveText('1')
-      const replyBox = await page.locator('.yc-item button[data-action="reply"]').first().boundingBox()
-      const reportBtn = page.locator('.yc-item button[data-action="report"]').first()
+      await expect(childLikeBtn).toHaveClass(/ylc-is-active/)
+      await expect(childLikeBtn.locator('.ylc-like-count')).toHaveText('1')
+      const replyBox = await page.locator('.ylc-item button[data-action="reply"]').first().boundingBox()
+      const reportBtn = page.locator('.ylc-item button[data-action="report"]').first()
       await expect(reportBtn).toHaveAttribute('aria-label', '举报')
       await expect(reportBtn).toHaveAttribute('title', '举报')
       const reportBox = await reportBtn.boundingBox()
@@ -349,12 +349,12 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     const countBefore = Number(await page.getByTestId('yunle-comment-count').textContent())
 
     // Post new root comment
-    const powered = section.locator('.yc-powered')
+    const powered = section.locator('.ylc-powered')
     await expect(powered).toHaveCSS('display', 'flex')
     await expect(powered).toHaveText('由 云言 提供支持')
     await expect(powered.locator('> *')).toHaveText(['由', '云言', '提供支持'])
-    await expect(powered.locator('svg.yc-powered-mark')).toBeVisible()
-    await expect(powered.locator('svg.yc-powered-mark')).toHaveAttribute('width', '16')
+    await expect(powered.locator('svg.ylc-powered-mark')).toBeVisible()
+    await expect(powered.locator('svg.ylc-powered-mark')).toHaveAttribute('width', '16')
     const poweredGap = await powered.evaluate(el => Number.parseFloat(getComputedStyle(el).columnGap || '0'))
     expect(poweredGap).toBeGreaterThan(0)
     const poweredBoxes = await powered.locator('> *').evaluateAll(els => els.map(el => el.getBoundingClientRect()))
@@ -362,13 +362,13 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     expect(poweredBoxes[1]!.left - poweredBoxes[0]!.right).toBeGreaterThan(0)
     expect(poweredBoxes[2]!.left - poweredBoxes[1]!.right).toBeGreaterThan(0)
 
-    const submitBtn = section.locator('button.yc-submit[type="submit"]')
+    const submitBtn = section.locator('button.ylc-btn[type="submit"]')
     await expect(submitBtn).toHaveText('发表')
     await expect(submitBtn).toHaveCSS('white-space', 'nowrap')
 
     // Markdown tip is hidden by default, opens on click, and stays open when moving across the gap
-    const mdTipTrigger = section.locator('.yc-md-tip-trigger')
-    const mdTipPopover = section.locator('.yc-md-tip-popover')
+    const mdTipTrigger = section.locator('.ylc-md-tip-trigger')
+    const mdTipPopover = section.locator('.ylc-md-tip-popover')
     await expect(mdTipPopover).toBeHidden()
     await mdTipTrigger.hover()
     await expect(mdTipPopover).toBeVisible()
@@ -386,20 +386,20 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(mdTipPopover).toBeHidden()
     await mdTipTrigger.click()
     await expect(mdTipPopover).toBeVisible()
-    await expect(mdTipPopover).toContainText('**bold**')
+    await expect(mdTipPopover).toContainText('**粗体**')
     await mdTipTrigger.click()
     await expect(mdTipPopover).toBeHidden()
 
     await section.locator('input[placeholder*="昵称"]').fill('E2E测试')
-    await section.locator('textarea.yc-textarea').fill(`Hello **云言** ${marker}`)
+    await section.locator('textarea.ylc-textarea').fill(`Hello **云言** ${marker}`)
     await submitBtn.click()
-    await expect(section.locator('.yc-notice--ok')).toContainText('评论发布成功')
+    await expect(section.locator('.ylc-notice--ok')).toContainText('评论发布成功')
 
-    const createdItem = section.locator('.yc-item', { hasText: marker }).first()
+    const createdItem = section.locator('.ylc-item', { hasText: marker }).first()
     await expect(createdItem).toBeVisible({ timeout: 10000 })
 
     // Like the comment
-    const likeBtn = createdItem.locator('.yc-action-btn').first()
+    const likeBtn = createdItem.locator('.ylc-action-btn').first()
     await expect(likeBtn).toHaveAttribute('aria-pressed', 'false')
     await expect(likeBtn).toHaveAttribute('aria-label', /0/)
     await likeBtn.click()
@@ -409,16 +409,16 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
     // Reply to the comment
     await createdItem.getByRole('button', { name: '回复' }).click()
-    await expect(section.locator('.yc-reply-banner')).toContainText('E2E测试')
+    await expect(section.locator('.ylc-reply-banner')).toContainText('E2E测试')
     await expect(submitBtn).toHaveText('回复')
-    await section.locator('textarea.yc-textarea').fill(`REPLY-${marker}`)
+    await section.locator('textarea.ylc-textarea').fill(`REPLY-${marker}`)
     await submitBtn.click()
-    await expect(createdItem.locator('.yc-child', { hasText: `REPLY-${marker}` })).toBeVisible({ timeout: 10000 })
+    await expect(createdItem.locator('.ylc-child', { hasText: `REPLY-${marker}` })).toBeVisible({ timeout: 10000 })
 
     // Report the comment (icon-only flag button)
     await createdItem.locator('button[data-action="report"]').click()
     await createdItem.getByRole('button', { name: '提交举报' }).click()
-    await expect(section.locator('.yc-notice--ok')).toContainText('已收到你的举报')
+    await expect(section.locator('.ylc-notice--ok')).toContainText('已收到你的举报')
 
     // Reload and confirm persistence
     await page.reload()
@@ -426,9 +426,9 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
     const countAfter = Number(await page.getByTestId('yunle-comment-count').textContent())
     expect(countAfter).toBeGreaterThanOrEqual(countBefore + 2)
-    const persisted = section.locator('.yc-item', { hasText: marker }).first()
+    const persisted = section.locator('.ylc-item', { hasText: marker }).first()
     await expect(persisted).toBeVisible({ timeout: 10000 })
-    await expect(persisted.locator('.yc-child', { hasText: `REPLY-${marker}` })).toBeVisible()
+    await expect(persisted.locator('.ylc-child', { hasText: `REPLY-${marker}` })).toBeVisible()
   })
 
   test('enforces user_only login gate, allows guest like/report, and completes OAuth PKCE flow', async ({ page }) => {
@@ -504,14 +504,14 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
 
     // Unauthenticated user_only state shows compact login bar with YunLeFun mark and hides guest inputs
-    const authGate = section.locator('[data-auth-gate="true"]')
+    const authGate = section.locator('[data-ylc-auth-gate="true"]')
     await expect(authGate).toBeVisible()
-    await expect(authGate.locator('.yc-auth-gate-text')).toHaveText('登录云乐坊账号，参与评论')
+    await expect(authGate.locator('.ylc-auth-gate-text')).toHaveText('登录云乐坊账号，参与评论')
     const loginBtn = section.getByTestId('yunle-login-btn')
     await expect(loginBtn).toHaveText('登录')
-    await expect(loginBtn.locator('svg.yc-login-mark')).toBeVisible()
+    await expect(loginBtn.locator('svg.ylc-login-mark')).toBeVisible()
     const gateBox = await authGate.boundingBox()
-    const promptBox = await authGate.locator('.yc-auth-gate-text').boundingBox()
+    const promptBox = await authGate.locator('.ylc-auth-gate-text').boundingBox()
     const btnBox = await loginBtn.boundingBox()
     expect(gateBox).not.toBeNull()
     expect(promptBox).not.toBeNull()
@@ -521,13 +521,13 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await expect(section.locator('input[autocomplete="nickname"]')).toHaveCount(0)
 
     // Guest like & report remain usable without login
-    const existingItem = section.locator('.yc-item').first()
+    const existingItem = section.locator('.ylc-item').first()
     const likeBtn = existingItem.locator('button[data-action="like"]').first()
     await likeBtn.click()
     await expect(likeBtn).toContainText('3')
     await existingItem.locator('button[data-action="report"]').click()
     await existingItem.getByRole('button', { name: '提交举报' }).click()
-    await expect(section.locator('.yc-notice--ok')).toContainText('已收到你的举报')
+    await expect(section.locator('.ylc-notice--ok')).toContainText('已收到你的举报')
 
     // Login starts PKCE authorize flow, returns via /auth/callback, and lands back on /about#yunle-comments
     await section.getByTestId('yunle-login-btn').click()
@@ -541,10 +541,10 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
     // Post authenticated comment and verify persistence + logout
     const marker = `E2E-AUTH-${Date.now()}`
-    await section.locator('textarea.yc-textarea').fill(marker)
-    await section.locator('button.yc-submit[type="submit"]').click()
-    await expect(section.locator('.yc-item', { hasText: marker }).first()).toBeVisible({ timeout: 10000 })
-    await expect(section.locator('.yc-item', { hasText: marker }).first()).toContainText('云游君测试')
+    await section.locator('textarea.ylc-textarea').fill(marker)
+    await section.locator('button.ylc-btn[type="submit"]').click()
+    await expect(section.locator('.ylc-item', { hasText: marker }).first()).toBeVisible({ timeout: 10000 })
+    await expect(section.locator('.ylc-item', { hasText: marker }).first()).toContainText('云游君测试')
 
     await page.reload()
     await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
@@ -557,18 +557,18 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await page.evaluate(() => document.documentElement.classList.remove('dark'))
 
     await section.getByTestId('yunle-logout-btn').click()
-    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    await expect(section.locator('[data-ylc-auth-gate="true"]')).toBeVisible()
 
     // Reply target is preserved across the OAuth redirect and submits with parentId
-    await section.locator('.yc-item').first().getByRole('button', { name: '回复' }).click()
-    await expect(section.locator('[data-auth-gate="true"] .yc-reply-banner')).toContainText('云游君测试')
+    await section.locator('.ylc-item').first().getByRole('button', { name: '回复' }).click()
+    await expect(section.locator('[data-ylc-auth-gate="true"] .ylc-reply-banner')).toContainText('云游君测试')
     await section.getByTestId('yunle-login-btn').click()
     await expect(section.getByTestId('yunle-user-bar')).toBeVisible({ timeout: 12000 })
-    await expect(section.locator('.yc-reply-banner')).toContainText('云游君测试')
+    await expect(section.locator('.ylc-reply-banner')).toContainText('云游君测试')
     const replyMarker = `E2E-REPLY-AUTH-${Date.now()}`
-    await section.locator('textarea.yc-textarea').fill(replyMarker)
-    await section.locator('button.yc-submit[type="submit"]').click()
-    await expect(section.locator('.yc-child', { hasText: replyMarker }).first()).toBeVisible({ timeout: 10000 })
+    await section.locator('textarea.ylc-textarea').fill(replyMarker)
+    await section.locator('button.ylc-btn[type="submit"]').click()
+    await expect(section.locator('.ylc-child', { hasText: replyMarker }).first()).toBeVisible({ timeout: 10000 })
   })
 
   test('activates lazy comment host anchor after login return and reveals login on server AUTH_REQUIRED', async ({ page }) => {
@@ -597,12 +597,12 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     const section = page.locator('.yunle-comments')
     await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
-    await section.locator('.yc-item').first().getByRole('button', { name: '回复' }).click()
-    await section.locator('textarea.yc-textarea').fill('Draft kept on 401')
-    await section.locator('button.yc-submit[type="submit"]').click()
-    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    await section.locator('.ylc-item').first().getByRole('button', { name: '回复' }).click()
+    await section.locator('textarea.ylc-textarea').fill('Draft kept on 401')
+    await section.locator('button.ylc-btn[type="submit"]').click()
+    await expect(section.locator('[data-ylc-auth-gate="true"]')).toBeVisible()
     await expect(section.getByTestId('yunle-login-btn')).toBeVisible()
-    await expect(section.locator('[data-auth-gate="true"] .yc-reply-banner')).toContainText('历史读者')
+    await expect(section.locator('[data-ylc-auth-gate="true"] .ylc-reply-banner')).toContainText('历史读者')
 
     // Lazy page anchor exists on the always-mounted host and activates when navigated with #yunle-comments
     await page.goto('/posts/build-your-site-with-valaxy#yunle-comments')
@@ -720,7 +720,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
 
     // 4. Explicit logout prevents subsequent silent re-login even in a fresh tab
     await section.getByTestId('yunle-logout-btn').click()
-    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible()
+    await expect(section.locator('[data-ylc-auth-gate="true"]')).toBeVisible()
     await page.evaluate(() => sessionStorage.clear())
     await page.goto('/about?yunle_sso=1', { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() =>
@@ -728,7 +728,7 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
       && Boolean(document.querySelector('#app') && '__vue_app__' in document.querySelector('#app')!),
     )
     await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
-    await expect(section.locator('[data-auth-gate="true"]')).toBeVisible({ timeout: 12000 })
+    await expect(section.locator('[data-ylc-auth-gate="true"]')).toBeVisible({ timeout: 12000 })
     expect(authorizePrompts).toEqual(['none', 'none'])
   })
 })
