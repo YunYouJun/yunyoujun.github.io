@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { YunleCommentsClient } from '@yunlefun/comments'
 import { useFrontmatter } from 'valaxy'
 import ThemeMainHeaderAfter from 'valaxy-theme-yun/components/layout/YunMainHeaderAfter.vue'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -6,7 +7,6 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { commentsApiBase, commentsSpaceKey, isYunleCommentsEnabled } from '../config/comments'
 import { getAiDisclosure } from '../utils/ai'
-import { createSiteCommentsClient } from '../utils/comments-client'
 import AiDisclosure from './AiDisclosure.vue'
 
 withDefaults(defineProps<{
@@ -23,7 +23,7 @@ const note = computed(() => frontmatter.value.ai?.note || '本文创作过程中
 
 const yunleCount = ref<number | null>(null)
 const commentsClient = isYunleCommentsEnabled
-  ? createSiteCommentsClient(commentsApiBase, commentsSpaceKey)
+  ? new YunleCommentsClient({ baseUrl: commentsApiBase })
   : null
 
 async function syncYunleCount() {
@@ -32,8 +32,8 @@ async function syncYunleCount() {
     return
   }
   try {
-    const item = await commentsClient.getSummary(route.path || '/')
-    yunleCount.value = item?.approvedCount ?? 0
+    const res = await commentsClient.getThreadSummaries(commentsSpaceKey, [route.path || '/'])
+    yunleCount.value = res.items[0]?.approvedCount ?? 0
   }
   catch {
     yunleCount.value = null

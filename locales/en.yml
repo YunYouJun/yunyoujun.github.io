@@ -17,61 +17,7 @@ tab:
 
 comments:
   count: '{count} comments | {count} comment | {count} comments'
-  title: Comments
-  powered_by_prefix: Powered by
-  powered_by_name: Yunle Comments
-  powered_by_suffix: ''
-  nick: Nickname (optional)
-  email: Email (optional, for avatar & reply alerts)
-  website: Website (optional)
-  replying_to: Replying to
-  cancel: Cancel
-  placeholder: Write a comment (Markdown supported)...
-  markdown_tip_label: Markdown
-  markdown_tip_title: Markdown syntax
-  markdown_tip_bold: Bold
-  markdown_tip_italic: Italic
-  markdown_tip_code: Inline code
-  markdown_tip_quote: Quote
-  markdown_tip_link: Link
-  submit: Post
-  submit_reply: Reply
-  submitting: Posting...
-  readonly: Comments are currently read-only for this space.
-  login_required_prompt: Sign in with YunLeFun to comment
-  login_action: Sign in
-  logging_in: Redirecting...
-  logout_action: Sign out
-  commenting_as: 'Signed in as '
-  auth_required_error: Please sign in with your YunLeFun account before posting.
   session_changed_error: Your sign-in status changed. Please confirm your account and submit again.
   auth_callback_loading: Completing YunLeFun sign-in...
   auth_callback_error: Sign-in could not be completed. Please go back and try again.
   auth_callback_home: Back to home
-  loading: Loading comments...
-  empty: No comments yet. Be the first to say hi.
-  pinned: Pinned
-  like: Like
-  reply: Reply
-  report: Report
-  reply_to: Reply to
-  report_detail: Additional details (optional)
-  submit_report: Submit report
-  load_more: Load more comments
-  loading_more: Loading...
-  submitted_waiting: Comment submitted and pending moderation.
-  submitted_success: Comment posted!
-  report_success: Report received. Thank you for helping keep the discussion healthy.
-  load_error: 'Failed to load comments: {message}'
-  load_error_fallback: Comment service is temporarily unavailable. Please try again later.
-  submit_error: 'Failed to post: {message}'
-  submit_error_fallback: Failed to post comment. Please try again later.
-  like_error: 'Action failed: {message}'
-  like_error_fallback: Failed to update reaction. Please try again later.
-  report_error: 'Report failed: {message}'
-  report_error_fallback: Failed to submit report. Please try again later.
-  reason_spam: Spam
-  reason_harassment: Harassment / abuse
-  reason_illegal: Illegal content
-  reason_nsfw: Inappropriate content
-  reason_other: Other
