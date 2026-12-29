@@ -56,7 +56,7 @@
   },
   "dependencies": {
     "@yunlefun/comments": "^0.1.1",
-    "@yunlefun/comments-vue": "^0.1.1"
+    "@yunlefun/comments-vue": "^0.1.2"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
