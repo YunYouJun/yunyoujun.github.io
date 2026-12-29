@@ -201,10 +201,21 @@ async function installStatefulCommentsMock(page: Page, options: { authPolicy?: '
         children: [],
       }
       if (body.parentId) {
-        const parent = bucket.comments.find(c => c.id === body.parentId)
-        if (parent) {
-          node.replyToSnapshot = { authorDisplay: parent.authorDisplay }
-          parent.children.push(node)
+        const rootParent = bucket.comments.find(c => c.id === body.parentId)
+        if (rootParent) {
+          node.replyToSnapshot = { authorDisplay: rootParent.authorDisplay }
+          rootParent.children.push(node)
+        }
+        else {
+          for (const rootItem of bucket.comments) {
+            const nestedParent = rootItem.children.find(ch => ch.id === body.parentId)
+            if (nestedParent) {
+              node.rootId = rootItem.id
+              node.replyToSnapshot = { authorDisplay: nestedParent.authorDisplay }
+              rootItem.children.push(node)
+              break
+            }
+          }
         }
       }
       else {
@@ -748,5 +759,51 @@ test.describe('云言 (Yunle Comments) end-to-end integration', () => {
     await page.locator('#yunle-comments').scrollIntoViewIfNeeded()
     await expect(section.locator('[data-ylc-auth-gate="true"]')).toBeVisible({ timeout: 12000 })
     expect(authorizePrompts).toEqual(['none', 'none'])
+  })
+
+  test('keeps nested inline reply readable, non-overflowing, and clickable on 320px mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/posts/how-to-build-your-site', { waitUntil: 'domcontentloaded' })
+    const host = page.locator('#yunle-comments')
+    await host.scrollIntoViewIfNeeded()
+    const section = page.locator('.yunle-comments')
+    await expect(section).toHaveAttribute('data-comment-ready', 'true', { timeout: 12000 })
+
+    const childItem = section.locator('.ylc-child').first()
+    await childItem.locator('button[data-action="reply"]').click()
+    const inlineForm = childItem.locator('form[data-ylc-inline-reply="true"]')
+    await expect(inlineForm).toBeVisible()
+
+    const textarea = inlineForm.locator('textarea.ylc-textarea')
+    const fontSize = await textarea.evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize))
+    expect(fontSize).toBeGreaterThanOrEqual(16)
+
+    const layout = await section.evaluate((el) => {
+      const form = el.querySelector('form[data-ylc-inline-reply="true"]')
+      return {
+        docScrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        right: el.getBoundingClientRect().right,
+        formRight: form
+          ? form.getBoundingClientRect().right
+          : 0,
+        formScrollWidth: form ? form.scrollWidth : 0,
+        formClientWidth: form ? form.clientWidth : 0,
+      }
+    })
+    expect(layout.docScrollWidth).toBeLessThanOrEqual(layout.innerWidth + 1)
+    expect(layout.formRight).toBeLessThanOrEqual(layout.right + 1)
+    expect(layout.formScrollWidth).toBeLessThanOrEqual(layout.formClientWidth + 1)
+
+    const submitBtn = inlineForm.locator('button.ylc-btn[type="submit"]')
+    const submitBox = await submitBtn.boundingBox()
+    expect(submitBox).not.toBeNull()
+    expect(submitBox!.x + submitBox!.width).toBeLessThanOrEqual(layout.right + 1)
+
+    const mobileMarker = `MOBILE-320-${Date.now()}`
+    await textarea.fill(mobileMarker)
+    await textarea.blur()
+    await submitBtn.click()
+    await expect(section.locator('.ylc-child', { hasText: mobileMarker }).first()).toBeVisible({ timeout: 10000 })
   })
 })
